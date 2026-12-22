@@ -61,8 +61,8 @@ function Comparacion({ planes }: { planes: Plan[] }) {
     <section className="hoja overflow-x-auto" aria-label="Comparación de planes" tabIndex={0}>
       <table className="tabla">
         <caption className="px-3 pt-3 text-left font-titulo font-bold text-cancha">Agenda vigente contra propuestas pendientes</caption>
-        <thead><tr><th scope="col">Medida, en los días que toca cada propuesta</th>{col.map(({ p }) => <th key={p.id} scope="col" colSpan={2} className="border-l border-linea">{p.nombre} ({codigo(p)})<span className="block font-normal text-gris">Fecha base {fechaCorta(p.fecha_base)}</span></th>)}</tr>
-          <tr><th />{col.flatMap(({ p }) => [<th key={p.id + 'b'} scope="col" className="n border-l border-linea">Vigente</th>, <th key={p.id + 'p'} scope="col" className="n">Propuesta</th>])}</tr></thead>
+        <thead><tr><th scope="col" rowSpan={2} className="align-bottom">Medida, en los días que toca cada propuesta</th>{col.map(({ p }) => <th key={p.id} scope="col" colSpan={2} className="!border-b-0 border-l border-linea">{p.nombre} ({codigo(p)})<span className="block font-normal text-gris">Fecha base {fechaCorta(p.fecha_base)}</span></th>)}</tr>
+          <tr>{col.flatMap(({ p }) => [<th key={p.id + 'b'} scope="col" className="n border-l border-l-linea">Vigente</th>, <th key={p.id + 'p'} scope="col" className="n">Propuesta</th>])}</tr></thead>
         <tbody>{filas.map(([n, f]) => <tr key={n}><th scope="row" className="!border-b !border-linea !font-texto !text-sm !font-normal !text-tinta">{n}</th>{col.flatMap((x) => [<td key={x.p.id + 'b'} className="n border-l border-linea">{f(x, true)}</td>, <td key={x.p.id + 'p'} className="n font-bold">{f(x, false)}</td>])}</tr>)}</tbody>
       </table>
     </section>

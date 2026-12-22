@@ -49,9 +49,9 @@ export function Panel() {
               <tbody>{cat.canchas.map((k) => <tr key={k.id}><th scope="row" className="text-left font-bold">{k.nombre}</th>{(['valle', 'pico'] as const).map((f) => {
                 const o = d.ocupacion.find((x) => x.cancha_id === k.id && x.franja === f)
                 return <td key={f} className="pl-3">{o && o.pct !== null ? (
-                  <div className="group relative flex items-center gap-2" tabIndex={0} aria-label={`${k.nombre}, ${f}: ${textoPorcentaje(o.pct)}, ${numero(o.ocupadas)} de ${o.abiertas} horas`}>
-                    <div className="h-4 flex-1 bg-[#e7ecf1]"><div className="h-full rounded-r bg-[#2b69a8]" style={{ width: `${o.pct}%` }} /></div>
-                    <span className="w-14 text-right text-sm font-bold tabular-nums">{textoPorcentaje(o.pct)}</span>
+                  <div className="group relative flex flex-col-reverse gap-1 sm:flex-row sm:items-center sm:gap-2" tabIndex={0} aria-label={`${k.nombre}, ${f}: ${textoPorcentaje(o.pct)}, ${numero(o.ocupadas)} de ${o.abiertas} horas`}>
+                    <div className="h-3 sm:h-4 sm:flex-1 bg-[#e7ecf1]"><div className="h-full rounded-r bg-[#2b69a8]" style={{ width: `${o.pct}%` }} /></div>
+                    <span className="w-14 sm:text-right text-sm font-bold tabular-nums">{textoPorcentaje(o.pct)}</span>
                     <span className="pointer-events-none absolute bottom-full left-0 z-10 mb-1 hidden rounded bg-cancha px-2 py-1 text-sm whitespace-nowrap text-white group-hover:block group-focus:block">{numero(o.ocupadas)} de {o.abiertas} horas</span>
                   </div>) : <span className="text-sm text-gris">{k.estado === 'Cerrada' ? 'Cerrada' : 'Sin datos'}</span>}</td>
               })}</tr>)}</tbody>

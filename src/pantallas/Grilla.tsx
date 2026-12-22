@@ -44,7 +44,7 @@ export function Grilla() {
   return (
     <>
       <Titulo acciones={<Boton variante="verde" onClick={() => navegar(`/grilla/nuevo?fecha=${fecha < hoy ? hoy : fecha}`)}><Plus aria-hidden className="size-4" />Nuevo bloque</Boton>}>
-        {vista === 'dia' ? <span className="first-letter:uppercase">{fechaCorta(fecha)}</span> : `Semana del ${fechaCorta(lunesDe(fecha)).slice(4)} al ${fechaCorta(sumarDias(lunesDe(fecha), 6)).slice(4)}`}
+        {vista === 'dia' ? <span className="inline-block first-letter:uppercase">{fechaCorta(fecha)}</span> : `Semana del ${fechaCorta(lunesDe(fecha)).slice(4)} al ${fechaCorta(sumarDias(lunesDe(fecha), 6)).slice(4)}`}
       </Titulo>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex gap-1">

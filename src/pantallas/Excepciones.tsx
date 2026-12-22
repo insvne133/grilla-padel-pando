@@ -12,7 +12,7 @@ const CAUSA: Record<string, string> = { bloqueo: 'Bloqueo', ausencia: 'Ausencia'
 
 export function Excepciones() {
   const [vista, setVista] = useState<'Abierta' | 'cerradas' | 'avisos'>('Abierta')
-  const d = useDatos(() => leer<Excepcion[]>(supabase.from('padel_excepciones').select('*, padel_bloques(numero, estado, padel_jugadores(nombre), padel_personal(nombre)), padel_canchas(nombre), padel_grupos(nombre, padel_inscripciones(estado, padel_jugadores(nombre)))').order('creado_en', { ascending: false })), [])
+  const d = useDatos(() => leer<Excepcion[]>(supabase.from('padel_excepciones').select('*, padel_bloques(numero, estado, padel_jugadores!padel_bloques_jugador_id_fkey(nombre), padel_personal(nombre)), padel_canchas(nombre), padel_grupos(nombre, padel_inscripciones(estado, padel_jugadores(nombre)))').order('creado_en', { ascending: false })), [])
   const a = useDatos(() => leer<AvisoCliente[]>(supabase.from('padel_avisos').select('*, padel_jugadores(nombre), padel_personal(nombre)').order('creado_en', { ascending: false }).limit(100)), [])
   const lista = (d.datos ?? []).filter((e) => (vista === 'Abierta' ? e.estado === 'Abierta' : e.estado !== 'Abierta'))
   const abiertas = d.datos?.filter((e) => e.estado === 'Abierta').length ?? 0
@@ -20,7 +20,7 @@ export function Excepciones() {
   return (
     <>
       <Titulo bajada="Lo que quedó en conflicto, con su causa y los horarios que cumplen todas las reglas.">Excepciones</Titulo>
-      <div className="mb-4"><Pestanas etiqueta="Bandeja" valor={vista} onCambio={setVista} opciones={[{ id: 'Abierta', nombre: `Abiertas (${abiertas})` }, { id: 'avisos', nombre: `Avisos por enviar (${sinAvisar})` }, { id: 'cerradas', nombre: 'Resueltas' }]} /></div>
+      <div className="mb-4"><Pestanas etiqueta="Bandeja" valor={vista} onCambio={setVista} opciones={[{ id: 'Abierta', nombre: `Abiertas (${abiertas})` }, { id: 'avisos', nombre: `Avisos (${sinAvisar})` }, { id: 'cerradas', nombre: 'Resueltas' }]} /></div>
       {vista === 'avisos' ? <>
         <Estado {...a} reintentar={a.recargar} />
         {a.datos?.length === 0 && <Vacio titulo="No hay avisos">Aparecen cuando un bloque se desplaza, se mueve o se cancela.</Vacio>}

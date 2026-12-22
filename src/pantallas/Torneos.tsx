@@ -16,6 +16,7 @@ export function Torneos() {
   const [nuevo, setNuevo] = useState(false)
   const d = useDatos(async () => (await leer<Torneo[]>(supabase.from('padel_torneos').select('*, padel_parejas(*), padel_planes(id, estado)'))).sort((a, b) => b.ventanas[0].fecha.localeCompare(a.ventanas[0].fecha)), [])
   const t = d.datos?.find((x) => x.id === abierto) ?? null
+  const estado = (x: Torneo) => (x.estado === 'Programado' && x.ventanas.every((v) => v.fecha < fechaDe(ahoraEnClub())) ? 'Finalizado' : x.estado)
   const activas = (x: Torneo, c: string) => x.padel_parejas.filter((p) => p.categoria === c && p.estado === 'Inscripta')
   return (
     <>
@@ -25,7 +26,7 @@ export function Torneos() {
       <ul className="grid gap-3 lg:grid-cols-2">
         {d.datos?.map((x) => (
           <li key={x.id} className="hoja p-4">
-            <div className="flex items-start justify-between gap-3"><h2 className="text-lg font-bold">{x.nombre}</h2><Etiqueta>{x.estado}</Etiqueta></div>
+            <div className="flex items-start justify-between gap-3"><h2 className="text-lg font-bold">{x.nombre}</h2><Etiqueta>{estado(x)}</Etiqueta></div>
             <ul className="mt-1">{x.ventanas.map((v) => <li key={v.fecha} className="first-letter:uppercase">{fechaLarga(v.fecha)} de {horaCorta(aMinutos(v.desde))} a {horaCorta(aMinutos(v.hasta) || 1440)}</li>)}</ul>
             <p className="text-gris">{x.canchas.map((c) => cat.canchas.find((k) => k.id === c)?.nombre).join(', ')}</p>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 sm:grid-cols-4">{x.categorias.map((c) => <div key={c}><dt className="text-sm text-gris">{c}</dt><dd className="font-bold tabular-nums">{activas(x, c).length} de {x.cupo_parejas}</dd></div>)}</dl>
@@ -47,7 +48,7 @@ function Parejas({ t, onActualizar }: { t: Torneo; onActualizar: () => void }) {
   const [categoria, setCategoria] = useState(t.categorias[0])
   const [nombre, setNombre] = useState('')
   const lista = t.padel_parejas.filter((p) => p.categoria === categoria && p.estado === 'Inscripta')
-  const cerrado = t.estado === 'Rechazado'
+  const cerrado = t.estado === 'Rechazado' || t.ventanas.every((v) => v.fecha < fechaDe(ahoraEnClub()))
   return (
     <div className="space-y-4">
       <Campo etiqueta="Categoría">{(p) => <select {...p} className="campo" value={categoria} onChange={(e) => setCategoria(e.target.value)}>{t.categorias.map((c) => <option key={c}>{c}</option>)}</select>}</Campo>

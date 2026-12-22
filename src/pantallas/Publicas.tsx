@@ -37,7 +37,7 @@ export function Ingreso() {
   return (
     <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(26rem,1fr)]">
       <section className="relative flex flex-col justify-between gap-10 overflow-hidden bg-cancha p-6 text-white lg:p-12">
-        <PlanoCancha className="absolute inset-0 h-full w-full text-white/20" />
+        <PlanoCancha className="absolute -right-[30%] -bottom-[8%] hidden w-[95%] -rotate-[24deg] text-white/20 lg:block" />
         <div className="relative"><Marca /></div>
         <div className="relative max-w-lg">
           <h1 className="text-3xl leading-tight font-extrabold text-white lg:text-5xl">Cada cancha con su turno, cada clase con su profe</h1>

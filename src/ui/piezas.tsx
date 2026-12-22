@@ -14,7 +14,7 @@ const ESTILOS: Record<Variante, string> = {
 export function Boton({ variante = 'principal', className = '', cargando, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: Variante; cargando?: boolean }) {
   return (
     <button type="button" {...p} disabled={p.disabled || cargando}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 font-titulo text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${ESTILOS[variante]} ${className}`}>
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-md py-2 font-titulo text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${/\bpx-/.test(className) ? '' : 'px-4'} ${ESTILOS[variante]} ${className}`}>
       {cargando ? 'Guardando…' : children}
     </button>
   )

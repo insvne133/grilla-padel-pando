@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { posicion } from '../dominio/ocupacion.ts'
 import { deMinutos, textoTramo } from '../dominio/tiempo.ts'
 import { useCatalogo } from '../lib/datos.tsx'
@@ -6,7 +6,7 @@ import { NOMBRE_TIPO, type Bloque, type TipoBloque } from '../lib/tipos.ts'
 
 export type Columna = { clave: string; grupo: string; titulo: string; detalle?: string; bloques: Bloque[]; hoy?: boolean; onLibre?: (hora: string) => void }
 
-const ALTO = 24
+const ALTO = 20
 export const claseIman = (b: Pick<Bloque, 'tipo' | 'estado'>) =>
   `iman ${b.estado === 'Pendiente' ? 'iman-pendiente' : `iman-${b.tipo}`} ${['Jugada', 'Dictada', 'Realizada'].includes(b.estado) ? 'iman-cerrado' : ''}`
 
@@ -23,8 +23,16 @@ export function Pizarron({ columnas, onBloque, angosta, etiqueta }: { columnas: 
   }, [columnas])
   const plantilla = { gridTemplateColumns: `2.75rem repeat(${columnas.length}, minmax(${angosta ? '4.1rem' : '6.25rem'}, 1fr))` }
 
+  // La semana abre parada en el día de hoy; los anteriores quedan a la izquierda.
+  const caja = useRef<HTMLDivElement>(null)
+  const hoyEn = columnas.findIndex((c) => c.hoy)
+  useEffect(() => {
+    const e = caja.current
+    if (e) e.scrollLeft = hoyEn > 0 && columnas[0].grupo !== columnas[hoyEn].grupo ? ((e.scrollWidth - 44) / columnas.length) * hoyEn : 0
+  }, [hoyEn, columnas.length])
+
   return (
-    <div role="region" aria-label={etiqueta} tabIndex={0} className="hoja relative max-h-[calc(100dvh-10rem)] min-h-80 overflow-auto overscroll-contain">
+    <div ref={caja} role="region" aria-label={etiqueta} tabIndex={0} className="hoja relative max-h-[calc(100dvh-10rem)] min-h-80 overflow-auto overscroll-contain">
       <div className="sticky top-0 z-20 grid w-max min-w-full bg-cancha text-white" style={plantilla}>
         <div className="sticky left-0 z-10 row-span-2 bg-cancha" />
         {grupos.map((g, i) => (
@@ -60,7 +68,7 @@ export function Pizarron({ columnas, onBloque, angosta, etiqueta }: { columnas: 
                   style={{ top: p.top + 1, height: p.alto - 3 }}>
                   <span className="block truncate font-extrabold">{b.nombre}</span>
                   <span className="block truncate tabular-nums">{textoTramo(b).replace('de ', '').replace(' a ', '–')}</span>
-                  {p.alto >= 60 && quien && <span className="block truncate">{quien}</span>}
+                  {p.alto >= 50 && quien && <span className="block truncate">{quien}</span>}
                 </button>
               )
             })}

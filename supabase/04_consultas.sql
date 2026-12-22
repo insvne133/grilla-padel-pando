@@ -243,22 +243,26 @@ end $$;
 
 -- DIRECCIÓN -----------------------------------------------------------------
 
+-- Sin JIT: con tan pocas filas, compilar la consulta tarda más que ejecutarla.
 create function public.padel_metricas(p_lunes date) returns jsonb language plpgsql stable security definer
-set search_path = pg_catalog, public, padel, pg_temp as $$
+set search_path = pg_catalog, public, padel, pg_temp set jit = off as $$
 declare v_fin date := p_lunes + 7; v_hay boolean;
+  v_abre int := padel.cfg('apertura'); v_pico int := padel.cfg('pico_desde'); v_cierra int := padel.cfg('cierre');
 begin
   perform padel.exigir_rol('direccion');
   if extract(isodow from p_lunes) <> 1 then raise exception using errcode = '22023', message = 'La semana empieza en lunes.'; end if;
   select exists (select 1 from padel_bloques where inicio >= p_lunes and inicio < v_fin) into v_hay;
   return jsonb_build_object('hay_datos', v_hay,
-    'ocupacion', (with horas as (
-        select c.id, c.orden, d::date as dia, h, case when extract(isodow from d) >= 6 or h >= padel.cfg('pico_desde') then 'pico' else 'valle' end as franja
-          from padel_canchas c, generate_series(p_lunes, v_fin - 1, interval '1 day') d, generate_series(padel.cfg('apertura')::int, padel.cfg('cierre')::int - 1) h
-          where c.estado <> 'Cerrada'),
-      uso as (select h.id, h.orden, h.franja, count(*) as abiertas,
-          sum((select coalesce(sum(padel.horas(greatest(b.inicio, h.dia + make_interval(hours => h.h)), least(b.fin, h.dia + make_interval(hours => h.h + 1)))), 0)
-            from padel_bloques b where b.cancha_id = h.id and b.ocupa and b.rango && tsrange(h.dia + make_interval(hours => h.h), h.dia + make_interval(hours => h.h + 1)))) as ocupadas
-        from horas h group by 1, 2, 3)
+    'ocupacion', (with tramos as (
+        select c.id, c.orden, t.franja, d::date + make_interval(hours => t.desde) as desde, d::date + make_interval(hours => t.hasta) as hasta
+          from padel_canchas c cross join generate_series(p_lunes, v_fin - 1, interval '1 day') d
+          cross join lateral (values ('valle', v_abre, v_pico, extract(isodow from d) < 6), ('pico', v_pico, v_cierra, extract(isodow from d) < 6), ('pico', v_abre, v_cierra, extract(isodow from d) >= 6))
+            t(franja, desde, hasta, aplica)
+          where t.aplica and t.hasta > t.desde and c.estado <> 'Cerrada'),
+      uso as (select t.id, t.orden, t.franja, sum(padel.horas(t.desde, t.hasta)) as abiertas,
+          sum((select coalesce(sum(padel.horas(greatest(b.inicio, t.desde), least(b.fin, t.hasta))), 0)
+            from padel_bloques b where b.cancha_id = t.id and b.ocupa and b.rango && tsrange(t.desde, t.hasta))) as ocupadas
+        from tramos t group by 1, 2, 3)
       select jsonb_agg(jsonb_build_object('cancha_id',id,'franja',franja,'abiertas',abiertas,'ocupadas',ocupadas,
         'pct', case when v_hay then round(ocupadas * 100 / abiertas, 1) end) order by orden, franja desc) from uso),
     'ingresos', (select jsonb_agg(jsonb_build_object('tipo',p.tipo,'nombre',p.nombre,'importe',s.importe,'movimientos',s.n) order by p.prioridad)
