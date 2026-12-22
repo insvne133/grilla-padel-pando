@@ -36,12 +36,14 @@ const celda = (v: unknown) => {
 }
 const decimal = (n: number) => String(n).replace('.', ',')
 
-/** Una fila por bloque, después los ajustes aplicados y el total. Separador ; y coma decimal, como abre una planilla en español. */
+/** Una fila por bloque, después los ajustes aplicados, el subtotal de los bloques (el del cierre) y el total. Separador ; y coma decimal, como abre una planilla en español. */
 export function csvLiquidacion(periodo: string, items: ItemLiquidacion[], ajustes: Ajuste[]) {
   const filas: unknown[][] = [['período', 'registro', 'bloque', 'fecha', 'hora', 'cancha', 'actividad', 'tipo', 'profesor', 'horas', 'tarifa', 'adicional %', 'importe']]
   for (const i of items) filas.push([periodo, 'bloque', i.numero, fechaDe(i.inicio), horaDe(i.inicio), i.cancha_id, i.nombre, i.tipo, i.personal, decimal(i.horas), decimal(i.tarifa), decimal(i.adicional_pct), decimal(i.importe)])
   for (const a of ajustes) if (a.estado === 'Aplicado') filas.push([periodo, 'ajuste', a.numero ?? '', fechaDe(a.creado_en), '', '', a.motivo, 'ajuste', a.personal, decimal(a.horas), '', '', decimal(a.importe)])
   const r = resumirLiquidacion(items, ajustes)
-  filas.push([periodo, 'total', '', '', '', '', '', '', '', decimal(r.horas), '', '', decimal(r.total)])
+  const horasAjuste = ajustes.reduce((s, a) => s + (a.estado === 'Aplicado' ? a.horas : 0), 0)
+  if (r.ajuste || horasAjuste) filas.push([periodo, 'subtotal bloques', '', '', '', '', '', '', '', decimal(r.horas), '', '', decimal(r.importe)])
+  filas.push([periodo, 'total', '', '', '', '', '', '', '', decimal(r.horas + horasAjuste), '', '', decimal(r.total)])
   return '\uFEFF' + filas.map((f) => f.map(celda).join(';')).join('\r\n')
 }

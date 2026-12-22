@@ -15,15 +15,21 @@ type Previa = {
 }
 const TIPOS: TipoBloque[] = ['alquiler', 'clase', 'particular', 'mantenimiento']
 
+type Formulario = { tipo: TipoBloque; cancha_id: string; fecha: string; hora: string; duracion: number; jugadores: number; jugador_id: string; nivel_id: string; grupo_id: string; tarea_id: string; personal_id: string; nota: string }
+const BORRADOR = 'pando-padel:borrador'
+const leerBorrador = (): Formulario | null => { try { return JSON.parse(sessionStorage.getItem(BORRADOR) ?? 'null') } catch { return null } }
+
 export function NuevoBloque() {
   const cat = useCatalogo()
   const navegar = useNavigate()
   const [q] = useSearchParams()
-  const [f, setF] = useState({
+  // El borrador queda en esta pestaña hasta guardar. Solo se recupera al entrar sin un horario elegido en la grilla.
+  const [borrador] = useState(() => { const b = q.get('hora') ? null : leerBorrador(); return b && (!q.get('tipo') || q.get('tipo') === b.tipo) ? b : null })
+  const [f, setF] = useState<Formulario>(() => borrador ?? {
     tipo: (q.get('tipo') as TipoBloque) || 'alquiler', cancha_id: q.get('cancha') || 'C1', fecha: q.get('fecha') || fechaDe(ahoraEnClub()), hora: q.get('hora') || '',
     duracion: Number(q.get('duracion')) || 90, jugadores: 4, jugador_id: q.get('jugador') || '', nivel_id: q.get('nivel') || '', grupo_id: '', tarea_id: '', personal_id: q.get('personal') || '', nota: '',
   })
-  const poner = (x: Partial<typeof f>) => { setAviso(null); setF((a) => ({ ...a, ...x })) }
+  const poner = (x: Partial<typeof f>) => { setAviso(null); setF((a) => { const n = { ...a, ...x }; sessionStorage.setItem(BORRADOR, JSON.stringify(n)); return n }) }
   const listas = useDatos(async () => { const [jugadores, grupos, tareas] = await Promise.all([traerJugadores(), traerGrupos(), traerTareas()]); return { jugadores, grupos, tareas } }, [])
   const { aviso, setAviso, enviando, enviar } = useComando()
   const alta = useComando()
@@ -42,11 +48,11 @@ export function NuevoBloque() {
 
   const guardar = async () => {
     const r = f.tipo === 'alquiler' ? await enviar('crear_alquiler', null, datos) : await enviar('crear_bloque', null, datos)
-    if (r?.ok) navegar(`/grilla?fecha=${f.fecha}&vista=dia&sector=todos`)
+    if (r?.ok) { sessionStorage.removeItem(BORRADOR); navegar(`/grilla?fecha=${f.fecha}&vista=dia&sector=todos`) }
   }
   const proponer = async () => {
     const r = await enviar('crear_plan', null, { nombre: `${NOMBRE_TIPO[f.tipo]} en ${cancha?.nombre}`, origen: 'prioridad', motivo: 'Actividad de mayor prioridad sobre bloques ya cargados', cambios: [{ operacion: 'crear', datos }] })
-    if (r?.ok) navegar(`/propuestas?ver=${r.id}`)
+    if (r?.ok) { sessionStorage.removeItem(BORRADOR); navegar(`/propuestas?ver=${r.id}`) }
   }
   const crearJugador = async () => {
     const r = await alta.enviar('guardar_jugador', null, { nombre: nombreNuevo })
@@ -60,6 +66,7 @@ export function NuevoBloque() {
     <>
       <Link to={`/grilla?fecha=${f.fecha}`} className="mb-3 inline-flex min-h-11 items-center gap-1.5 font-bold text-cancha"><ArrowLeft aria-hidden className="size-4" />Volver a la grilla</Link>
       <Titulo>Nuevo bloque</Titulo>
+      {borrador && <p className="mb-4 flex flex-wrap items-center gap-x-3 text-gris">Recuperamos lo que habías empezado a cargar.<Boton variante="texto" className="px-0" onClick={() => { sessionStorage.removeItem(BORRADOR); navegar('/grilla') }}>Descartar el borrador</Boton></p>}
       <Estado {...listas} reintentar={listas.recargar} />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <form className="hoja space-y-5 p-5" onSubmit={(e) => { e.preventDefault(); void guardar() }} id="nuevo">

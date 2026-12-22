@@ -285,7 +285,7 @@ begin
       from padel_horas h join padel_bloques b on b.id = h.bloque_id join padel_personal p on p.id = h.personal_id where h.periodo = p_periodo),
     'ingresos', (select coalesce(jsonb_agg(jsonb_build_object('cancha_id',cancha_id,'concepto',concepto,'importe',importe,'movimientos',n) order by cancha_id, concepto), '[]')
       from (select cancha_id, concepto, sum(importe) importe, count(*) n from padel_ingresos where periodo = p_periodo group by 1, 2) q),
-    'sin_cerrar', (select count(*) from padel_bloques where estado in ('Pendiente','Confirmada') and to_char(inicio, 'YYYY-MM') = p_periodo and inicio < padel.ahora()),
+    'sin_cerrar', (select count(*) from padel_bloques where estado in ('Pendiente','Confirmada','Desplazada') and to_char(inicio, 'YYYY-MM') = p_periodo and inicio < padel.ahora()),
     'terminado', padel.ahora() >= (p_periodo || '-01')::date + interval '1 month',
     'ajustes', (select coalesce(jsonb_agg(to_jsonb(a) || jsonb_build_object('personal', p.nombre, 'numero', b.numero, 'creado', c.nombre, 'decidio', d.nombre) order by a.creado_en), '[]')
       from padel_ajustes a join padel_personal p on p.id = a.personal_id left join padel_bloques b on b.id = a.bloque_id

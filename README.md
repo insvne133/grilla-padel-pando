@@ -4,7 +4,7 @@ Agenda semanal para un club de Pando, Uruguay, con cuatro canchas de pádel y do
 
 La base de datos decide, no la pantalla: cada bloque reserva la cancha y el profesor en una sola operación, que se aplica entera o no deja nada.
 
-**App:** https://insvne133.github.io/grilla-padel-pando/ · **Especificación de dominio:** [docs/dominio.md](docs/dominio.md) · **Pruebas y resultados:** [docs/pruebas.md](docs/pruebas.md)
+**App:** https://insvne133.github.io/grilla-padel-pando/ · **Especificación de dominio:** [docs/dominio.md](docs/dominio.md) · **Los 18 criterios:** [docs/criterios.md](docs/criterios.md) · **Pruebas y resultados:** [docs/pruebas.md](docs/pruebas.md)
 
 ![Grilla semanal con canchas en columnas y bloques de colores por actividad](docs/capturas/grilla.png)
 
@@ -84,7 +84,7 @@ La lectura la filtra RLS por fila. **Nadie escribe directo en las tablas**, tamp
 | Datos | Visitante | Jugador | Profesor | Recepción | Dirección |
 |---|---|---|---|---|---|
 | Disponibilidad, sin nombres | Lee | Lee | Lee | Lee | Lee |
-| Bloques | — | Lee los suyos · crea y cancela alquileres propios | Lee los suyos · cierra los propios | Lee todo · crea, cancela, cobra seña, marca Jugada o Ausente | Ídem recepción |
+| Bloques | — | Lee los suyos · crea y cancela alquileres propios | Lee los suyos | Lee todo · crea, cancela, cobra seña, marca Jugada o Ausente | Ídem recepción |
 | Grupos e inscripciones | Lee grupos y cupos | Lee las suyas · se anota y se da de baja | Lee sus alumnos · marca asistencia | Lee y gestiona | Lee y gestiona |
 | Torneos y parejas | — | — | — | Lee, carga e inscribe | Lee, carga e inscribe |
 | Propuestas | — | — | — | Lee, simula y crea | Ídem · aplica y rechaza |
@@ -162,8 +162,9 @@ Donde el texto admitía más de una lectura, se eligió una y quedó en un solo 
 
 - **Ausente también suma horas de uso**, retiene la seña y libera la franja. Se apaga en Ajustes con «Si un alquiler Ausente también suma horas de uso».
 - **Cargar un torneo crea una propuesta.** El desplazamiento ocurre cuando dirección la aplica, después de ver a quién afecta.
-- **Las excepciones las resuelve el rol dirección.** Coordinación es una segunda cuenta con ese rol.
+- **Las excepciones las resuelve el rol dirección.** Coordinación es una segunda cuenta con ese rol. Mientras un bloque está en la bandeja, recepción no puede cancelarlo ni cambiarle el profesor; el jugador sí puede retirar su propia reserva.
 - **El umbral de horas bloquea la cancha; las tareas por días solo avisan** cuando se vencen.
+- **Una clase la cierra recepción o dirección, o queda Dictada al guardar la asistencia** después de su hora de fin. El profesor lee sus bloques y marca asistencia, nada más.
 - **La franja la define la hora de inicio**: un alquiler de 16:30 es valle completo.
 - **La cuota mensual se devenga una vez por alumno**, con la primera clase dictada del mes.
 - **La escuela del sábado de 9 a 12 no se mueve, no se cancela ni se desplaza.** Sí se le puede cambiar el profesor.

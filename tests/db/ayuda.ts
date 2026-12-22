@@ -7,7 +7,7 @@ export const HOY = '2026-12-29'
 export const VIERNES = '2027-01-01'
 
 const base = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres'
-export const URL_PRUEBAS = base.replace(/\/[^/?]+(\?|$)/, '/padel_pruebas$1')
+export const URL_PRUEBAS = base.replace(/\/[^/?]+(\?|$)/, `/${process.env.BASE_PRUEBAS ?? 'padel_pruebas'}$1`)
 
 export type Rol = 'direccion' | 'coordinacion' | 'recepcion' | 'profesor.a' | 'profesor.b' | 'jugador1' | 'jugador2'
 export type Respuesta = { ok: boolean; codigo?: string; mensaje: string; id?: string; repetido?: boolean; [k: string]: unknown }

@@ -6,6 +6,7 @@ import { ahoraEnClub, fechaCorta, fechaDe, fechaLarga, horasDe, lunesDe, semanaD
 import { traerAgenda } from '../lib/consultas.ts'
 import { useCatalogo, useDatos, useSesion } from '../lib/datos.tsx'
 import { Asistencia } from '../ui/Asistencia.tsx'
+import { AvisosClub } from '../ui/AvisosClub.tsx'
 import { Boton, descargar, Estado, Etiqueta, Titulo, Vacio, Ventana } from '../ui/piezas.tsx'
 import { claseIman } from '../ui/Pizarron.tsx'
 
@@ -22,7 +23,8 @@ export function MiSemana() {
   const flecha = 'grid size-12 shrink-0 place-items-center rounded-md border border-cancha bg-white text-cancha'
   return (
     <>
-      <Titulo bajada={d.datos ? `${numero(bloques.reduce((s, x) => s + horasDe(x), 0))} horas en ${bloques.length} bloques` : undefined}>Semana de {perfil!.nombre}</Titulo>
+      <Titulo bajada={d.datos ? `${numero(bloques.reduce((s, x) => s + horasDe(x), 0))} h en ${bloques.length === 1 ? '1 bloque' : `${bloques.length} bloques`}` : undefined}>Semana de {perfil!.nombre}</Titulo>
+      <AvisosClub />
       <div className="mb-3 flex items-center gap-2">
         <button type="button" aria-label="Semana anterior" className={flecha} onClick={() => setLunes(sumarDias(lunes, -7))}><ChevronLeft aria-hidden /></button>
         <p className="flex-1 text-center font-titulo font-bold text-cancha">{fechaCorta(lunes)} al {fechaCorta(sumarDias(lunes, 6))}</p>

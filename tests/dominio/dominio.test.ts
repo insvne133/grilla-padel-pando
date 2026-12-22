@@ -79,8 +79,9 @@ describe('Liquidación', () => {
   it('el CSV concilia con el resumen y neutraliza fórmulas', () => {
     const filas = csvLiquidacion('2026-11', items, [ajuste({})]).slice(1).split('\r\n').map((f) => f.split(';'))
     const n = (t: string) => Number(t.replace(',', '.'))
-    const suma = filas.slice(1, -1).reduce((s, f) => s + n(f[12]), 0)
-    expect(suma).toBeCloseTo(n(filas.at(-1)![12]), 2)
+    const detalle = filas.filter((f) => f[1] === 'bloque' || f[1] === 'ajuste')
+    for (const col of [9, 12]) expect(detalle.reduce((s, f) => s + n(f[col]), 0)).toBeCloseTo(n(filas.at(-1)![col]), 2)
+    expect(filas.at(-2)![1]).toBe('subtotal bloques'); expect(n(filas.at(-2)![12])).toBe(3865.1)
     expect(n(filas.at(-1)![12])).toBe(4190.1)
     expect(filas[4][6]).toBe("'=media hora")
   })

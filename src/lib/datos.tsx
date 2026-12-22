@@ -109,7 +109,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     })
     return () => data.subscription.unsubscribe()
   }, [cargar])
-  const salir = async () => { await supabase.auth.signOut({ scope: 'local' }); setPerfil(null) }
+  const salir = async () => { await supabase.auth.signOut({ scope: 'local' }); sessionStorage.clear(); setPerfil(null) }
   return <Contexto.Provider value={{ perfil, cargando, error, reintentar: () => void cargar(), salir }}>{children}</Contexto.Provider>
 }
 

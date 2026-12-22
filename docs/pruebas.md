@@ -6,7 +6,7 @@ Corridas el 22/12/2026. Acá figura solo lo que se ejecutó.
 |---|---|---|
 | `npm run tipos` | Local y GitHub Actions | 0 errores |
 | `npm test` | Local y GitHub Actions | 12 de 12 |
-| `npm run test:db` | GitHub Actions, Postgres 17, con el mismo SQL que Supabase | 60 de 60 |
+| `npm run test:db` | GitHub Actions, Postgres 17, con el mismo SQL que Supabase | 73 de 73 |
 | `npm run test:remoto` con `PROBAR_ALTA=1` | Proyecto real de Supabase | 10 de 10 |
 
 En cada push, GitHub Actions repite las tres primeras.
@@ -24,6 +24,7 @@ En cada push, GitHub Actions repite las tres primeras.
 | Reglas | Prioridad, horario, escuela del sábado, nivel, sector, descanso, 7 horas diarias, ausencias, cupo y espera, umbral |
 | Dinero | Los tres alquileres de control, seña según anticipación, adicional de torneo, cierre de mes y ajustes, métricas contra movimientos |
 | Permisos | Cada operación con cada rol, lectura por fila, escritura directa negada a todos |
+| Bordes | Mantenimiento agendado que nadie registró, alquiler de pádel llevado a pickleball, prioridad de torneo colada en una propuesta común, nivel quitado a un profesor con clases, pausas más cortas que el descanso, ausencia anulada, cancha cerrada y reabierta, mes con desplazados sin resolver |
 | Datos de ejemplo | Cumplen las reglas en distintas fechas de carga |
 
 Las pruebas usan un reloj fijo, martes 29/12/2026 a las 15:20 de Montevideo.
@@ -51,6 +52,7 @@ Con un navegador automatizado, sobre una base local:
 - Rechazo por profesor superpuesto y por mantenimiento, con el formulario intacto.
 - Corte antes de enviar y corte después de confirmar: aviso visible, datos intactos y una sola reserva al reintentar.
 - Seña, torneo, aplicar una propuesta con dos desplazados, resolver una excepción, marcar un aviso, exportar el CSV, cerrar el mes, aplicar un ajuste, registrar un mantenimiento, cargar una ausencia y cambiar un precio.
+- Borrador de un bloque recuperado al recargar la página y descartado con su botón. Segunda versión de una propuesta.
 - Jugador: reservar, cancelar y entrar en lista de espera. Profesor: `.ics` y asistencia.
 
 Sobre Supabase real se abrieron panel, excepciones, reservas de un jugador y semana de un profesor, sin errores de consola.

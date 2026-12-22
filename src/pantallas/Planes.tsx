@@ -89,7 +89,7 @@ function Detalle({ p, onActualizar, onVer }: { p: Plan; onActualizar: () => void
         <p className="mt-1">{p.motivo}</p>
         <p className="mt-1 text-sm text-gris">{codigo(p)}, creada el {momentoCorto(p.creado_en)} sobre la revisión {p.agenda_base} de la agenda{s.datos && pendiente ? `. La agenda va por la revisión ${s.datos.agenda_revision}` : ''}.</p>
         {p.decision && <p className="mt-2"><b>{p.estado}</b> el {momentoCorto(p.decidido_en!)}: {p.decision}</p>}
-        {p.resultado && <p>{p.resultado.aplicados} cambios aplicados y {p.resultado.desplazados} actividades desplazadas.</p>}
+        {p.resultado && <p>{p.resultado.aplicados === 1 ? '1 cambio aplicado' : `${p.resultado.aplicados} cambios aplicados`} y {p.resultado.desplazados === 1 ? '1 actividad desplazada' : `${p.resultado.desplazados} actividades desplazadas`}.</p>}
       </div>
       <Estado {...s} reintentar={s.recargar} />
       {editando ? <Editor p={p} onListo={(id) => { setEditando(false); if (id) onVer(id) }} /> : (
@@ -127,9 +127,10 @@ function Editor({ p, onListo }: { p: Plan; onListo: (id?: string) => void }) {
   const cat = useCatalogo()
   const personal = useDatos(traerPersonal, [])
   const { aviso, enviando, enviar } = useComando()
-  const [filas, setFilas] = useState(p.padel_plan_cambios.map((c) => ({ operacion: c.operacion, bloque_id: c.bloque_id, nombre: c.operacion === 'crear' ? NOMBRE_TIPO[c.datos.tipo as TipoBloque] : `N.º ${c.padel_bloques?.numero}`, tipo: (c.datos.tipo ?? c.padel_bloques?.tipo) as TipoBloque, datos: { ...c.datos } as Record<string, any> })))
+  const [filas, setFilas] = useState(p.padel_plan_cambios.map((c) => ({ id: c.id, operacion: c.operacion, bloque_id: c.bloque_id, nombre: c.operacion === 'crear' ? NOMBRE_TIPO[c.datos.tipo as TipoBloque] : `N.º ${c.padel_bloques?.numero}`, tipo: (c.datos.tipo ?? c.padel_bloques?.tipo) as TipoBloque, datos: { ...c.datos } as Record<string, any> })))
   const [motivo, setMotivo] = useState(p.motivo)
   useEffect(() => { document.getElementById('editor')?.scrollIntoView({ block: 'nearest' }) }, [])
+  const deporte = (c: Cambio) => cat.canchas.find((k) => k.id === (c.padel_bloques?.cancha_id ?? c.datos.cancha_id))?.deporte
   const poner = (i: number, x: Record<string, unknown>) => setFilas(filas.map((f, j) => (j === i ? { ...f, datos: { ...f.datos, ...x } } : f)))
   return (
     <form id="editor" className="hoja space-y-4 p-5" onSubmit={async (e) => { e.preventDefault(); const r = await enviar('crear_plan', null, { reemplaza: p.id, reemplaza_revision: p.revision, nombre: p.nombre, motivo, cambios: filas.map(({ operacion, bloque_id, datos }) => ({ operacion, bloque_id, datos })) }); if (r?.ok) onListo(r.id) }}>
@@ -139,7 +140,7 @@ function Editor({ p, onListo }: { p: Plan; onListo: (id?: string) => void }) {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Campo etiqueta="Fecha">{(x) => <input {...x} type="date" min={fechaDe(ahoraEnClub())} className="campo" value={f.datos.fecha} onChange={(e) => poner(i, { fecha: e.target.value })} />}</Campo>
             <Campo etiqueta="Hora">{(x) => <input {...x} type="time" step={1800} className="campo" value={f.datos.hora} onChange={(e) => poner(i, { hora: e.target.value })} />}</Campo>
-            <Campo etiqueta="Cancha">{(x) => <select {...x} className="campo" value={f.datos.cancha_id} onChange={(e) => poner(i, { cancha_id: e.target.value })}>{cat.canchas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>}</Campo>
+            <Campo etiqueta="Cancha">{(x) => <select {...x} className="campo" value={f.datos.cancha_id} onChange={(e) => poner(i, { cancha_id: e.target.value })}>{cat.canchas.filter((c) => c.deporte === deporte(p.padel_plan_cambios.find((y) => y.id === f.id)!)).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>}</Campo>
             {f.tipo !== 'alquiler' && <Campo etiqueta="A cargo">{(x) => <select {...x} className="campo" value={f.datos.personal_id ?? ''} onChange={(e) => poner(i, { personal_id: e.target.value })}><option value="">{f.operacion === 'mover' ? 'Sin cambio' : 'Sin asignar'}</option>{personal.datos?.filter((y) => !y.archivado).map((y) => <option key={y.id} value={y.id}>{y.nombre}</option>)}</select>}</Campo>}
           </div>
           {filas.length > 1 && <Boton variante="texto" className="mt-1 px-0" onClick={() => setFilas(filas.filter((_, j) => j !== i))}>Quitar este cambio</Boton>}

@@ -486,7 +486,7 @@ select c, r from (values
   ('cancelar', array['direccion','recepcion','jugador']),
   ('crear_bloque', array['direccion','recepcion']),
   ('asignar_personal', array['direccion','recepcion']),
-  ('cerrar_bloque', array['direccion','recepcion','profesor']),
+  ('cerrar_bloque', array['direccion','recepcion']),
   ('asistencia', array['direccion','recepcion','profesor']),
   ('crear_grupo', array['direccion','recepcion']),
   ('archivar_grupo', array['direccion','recepcion']),

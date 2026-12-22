@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { textoInvitacion } from '../dominio/compartir.ts'
 import { calcularAlquiler, plata } from '../dominio/precios.ts'
-import { ahoraEnClub, fechaDe, fechaLarga, momentoCorto, textoTramo } from '../dominio/tiempo.ts'
+import { ahoraEnClub, fechaDe, fechaLarga, textoTramo } from '../dominio/tiempo.ts'
 import { leer, supabase } from '../lib/api.ts'
 import { traerGrupos } from '../lib/consultas.ts'
 import { useCatalogo, useComando, useDatos } from '../lib/datos.tsx'
 import type { Cancha } from '../lib/tipos.ts'
+import { AvisosClub } from '../ui/AvisosClub.tsx'
 import { DiaDisponible } from '../ui/DiaDisponible.tsx'
 import { Aviso, Boton, Compartir, Estado, Etiqueta, Pestanas, Titulo, Vacio, Ventana } from '../ui/piezas.tsx'
 import { Cupo, horarioGrupo } from './Clases.tsx'
@@ -43,20 +44,14 @@ type Mia = { id: string; numero: number; cancha_id: string; tipo: string; inicio
 export function MisReservas() {
   const ahora = ahoraEnClub()
   // Consulta directa a la tabla: RLS devuelve solo las propias.
-  const d = useDatos(async () => {
-    const [bloques, avisos] = await Promise.all([
-      leer<Mia[]>(supabase.from('padel_bloques').select('id,numero,cancha_id,tipo,inicio,fin,estado,jugadores,precio,precio_jugador,sena,revision').order('inicio', { ascending: false })),
-      leer<{ id: string; texto: string; creado_en: string }[]>(supabase.from('padel_avisos').select('id,texto,creado_en').order('creado_en', { ascending: false }).limit(5)),
-    ])
-    return { bloques, avisos }
-  }, [])
-  const vivas = d.datos?.bloques.filter((b) => ['Pendiente', 'Confirmada', 'Desplazada'].includes(b.estado) && b.fin > ahora).reverse() ?? []
-  const pasadas = d.datos?.bloques.filter((b) => !vivas.includes(b)) ?? []
+  const d = useDatos(() => leer<Mia[]>(supabase.from('padel_bloques').select('id,numero,cancha_id,tipo,inicio,fin,estado,jugadores,precio,precio_jugador,sena,revision').order('inicio', { ascending: false })), [])
+  const vivas = d.datos?.filter((b) => ['Pendiente', 'Confirmada', 'Desplazada'].includes(b.estado) && b.fin > ahora).reverse() ?? []
+  const pasadas = d.datos?.filter((b) => !vivas.includes(b)) ?? []
   return (
     <>
       <Titulo>Mis reservas</Titulo>
       <Estado {...d} reintentar={d.recargar} />
-      {!!d.datos?.avisos.length && <section className="mb-5 rounded-md border-l-[6px] border-pelota bg-[#fdf8d8] p-4"><h2 className="font-bold">Avisos del club</h2><ul className="mt-1 space-y-2">{d.datos.avisos.map((a) => <li key={a.id}>{a.texto}<span className="block text-sm text-gris">{momentoCorto(a.creado_en)}</span></li>)}</ul></section>}
+      <AvisosClub />
       {d.datos && vivas.length === 0 && <Vacio titulo="No tenés reservas próximas"><Link to="/reservar" className="font-bold text-cancha underline underline-offset-4">Elegí un turno libre</Link></Vacio>}
       <ul className="space-y-4">{vivas.map((b) => <Reserva key={b.id} b={b} onActualizar={d.recargar} />)}</ul>
       {pasadas.length > 0 && <section className="mt-8"><h2 className="mb-2 text-lg font-bold">Anteriores</h2><ul>{pasadas.map((b) => <li key={b.id} className="flex items-center justify-between gap-3 border-b border-linea py-3"><span><Lugar b={b} /></span><Etiqueta>{b.estado}</Etiqueta></li>)}</ul></section>}
@@ -81,7 +76,7 @@ function Reserva({ b, onActualizar }: { b: Mia; onActualizar: () => void }) {
       {b.tipo === 'alquiler' && b.estado !== 'Desplazada' && <Compartir texto={textoInvitacion({ ...b, cancha: cat.canchas.find((c) => c.id === b.cancha_id)!.nombre })} />}
       <Aviso aviso={aviso} onActualizar={() => { setAviso(null); onActualizar() }} />
       {b.tipo === 'alquiler' && horas > 0 && (!cancelar ? <Boton variante="texto" className="px-0" onClick={() => setCancelar(true)}>Cancelar reserva</Boton> : (
-        <div className="space-y-3 rounded-md border border-linea p-3"><p>{b.estado !== 'Confirmada' ? 'La cancha queda libre para otra persona.' : horas > cat.cancelacion_horas ? `Faltan más de ${cat.cancelacion_horas} horas: te devolvemos la seña de ${plata(b.sena!)}.` : `Faltan ${cat.cancelacion_horas} horas o menos: se pierde la seña de ${plata(b.sena!)}.`}</p><div className="flex gap-2"><Boton variante="peligro" cargando={enviando} onClick={() => enviar('cancelar', b.revision, { bloque_id: b.id })}>Sí, cancelar</Boton><Boton variante="texto" onClick={() => setCancelar(false)}>Volver</Boton></div></div>
+        <div className="space-y-3 rounded-md border border-linea p-3"><p>{b.estado === 'Desplazada' ? `Si ya dejaste la seña de ${plata(b.sena!)}, te la devolvemos.` : b.estado !== 'Confirmada' ? 'La cancha queda libre para otra persona.' : horas > cat.cancelacion_horas ? `Faltan más de ${cat.cancelacion_horas} horas: te devolvemos la seña de ${plata(b.sena!)}.` : `Faltan ${cat.cancelacion_horas} horas o menos: se pierde la seña de ${plata(b.sena!)}.`}</p><div className="flex gap-2"><Boton variante="peligro" cargando={enviando} onClick={() => enviar('cancelar', b.revision, { bloque_id: b.id })}>Sí, cancelar</Boton><Boton variante="texto" onClick={() => setCancelar(false)}>Volver</Boton></div></div>
       ))}
     </li>
   )

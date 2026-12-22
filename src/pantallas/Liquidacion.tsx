@@ -34,7 +34,7 @@ export function Liquidacion() {
       {x && r && <div className="mt-4 space-y-5">
         <div className="hoja flex flex-wrap items-center justify-between gap-4 p-5">
           <div>{x.cierre ? <><p className="flex items-center gap-2 font-bold"><Lock aria-hidden className="size-4" />Mes cerrado, solo lectura</p><p className="text-gris">Lo cerró {x.cierre.por ?? 'dirección'} el {momentoCorto(x.cierre.cerrado_en)}. {concilia ? 'El total coincide con la suma de sus bloques.' : `Hay una diferencia de ${plata(r.importe - x.cierre.importe)} contra sus bloques.`}</p></>
-            : <><p className="font-bold">Mes abierto</p><p className="text-gris">{!x.terminado ? 'Se puede cerrar cuando termine el mes.' : x.sin_cerrar ? `Faltan cerrar ${x.sin_cerrar} bloques en la grilla.` : 'Está listo para cerrar.'}</p></>}</div>
+            : <><p className="font-bold">Mes abierto</p><p className="text-gris">{!x.terminado ? 'Se puede cerrar cuando termine el mes.' : x.sin_cerrar ? `${x.sin_cerrar === 1 ? 'Falta cerrar 1 bloque' : `Faltan cerrar ${x.sin_cerrar} bloques`} en la grilla.` : 'Está listo para cerrar.'}</p></>}</div>
           <div className="flex flex-wrap gap-2">
             <Boton variante="secundario" disabled={!x.items.length} onClick={() => descargar(`liquidacion-${periodo}.csv`, csvLiquidacion(periodo, x.items, x.ajustes), 'text/csv')}><Download aria-hidden className="size-4" />Exportar CSV</Boton>
             {x.cierre ? <Boton onClick={() => setNuevo(true)}>Crear ajuste</Boton> : <Boton disabled={!x.terminado || !x.items.length} cargando={enviando} onClick={() => enviar('cerrar_mes', null, { periodo })}>Cerrar mes</Boton>}

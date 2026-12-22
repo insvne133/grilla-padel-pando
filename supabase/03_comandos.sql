@@ -30,6 +30,15 @@ begin
   return b;
 end $$;
 
+-- Lo que está en la bandeja de excepciones lo decide dirección, no recepción.
+create function padel.exigir_sin_excepcion(b public.padel_bloques) returns void
+language plpgsql set search_path = pg_catalog, public, padel as $$
+begin
+  if exists (select 1 from padel_excepciones where bloque_id = b.id and estado = 'Abierta') then
+    perform padel.rechazar('EXCEPCION_ABIERTA', padel.nombre_bloque(b) || ' del ' || padel.dia(b.inicio) || ' tiene una excepción abierta. La resuelve dirección desde Excepciones.',
+      jsonb_build_object('bloque_id', b.id)); end if;
+end $$;
+
 create function padel.cambiar_estado(b public.padel_bloques, p_hacia text, p_efecto text, p_motivo text default null)
 returns public.padel_bloques language plpgsql set search_path = pg_catalog, public, padel as $$
 declare r padel_bloques;
@@ -122,7 +131,7 @@ begin
       end if;
       b := padel.colocar_bloque(b, true, p_plan.nombre || ': ' || p_plan.motivo);
       if x.operacion = 'mover' then
-        perform padel.avisar(b, 'es tu nuevo horario. Si no te sirve, respondé este mensaje.');
+        perform padel.avisar_cambio(jsonb_populate_record(null::padel_bloques, v_orig->(x.bloque_id::text)), b);
       end if;
       v_ok := v_ok + 1;
     exception when sqlstate 'PD001' then
@@ -165,6 +174,9 @@ begin
       perform padel.momento(x->'datos', 'fecha', 'hora');
       insert into padel_plan_cambios (plan_id, operacion, bloque_id, bloque_revision, datos) values (r.id, 'mover', b.id, b.revision, x->'datos');
     else
+      -- La prioridad de torneo solo existe dentro de la propuesta de ese torneo.
+      if x->'datos'->>'tipo' = 'torneo' and (r.torneo_id is null or x->'datos'->>'torneo_id' is distinct from r.torneo_id::text) then
+        perform padel.rechazar('TIPO_INVALIDO', 'Los torneos se cargan desde Torneos.'); end if;
       perform padel.armar_bloque(x->'datos');  -- valida que los datos estén completos; no reserva nada
       insert into padel_plan_cambios (plan_id, operacion, datos) values (r.id, 'crear', (x->'datos') - 'id');
     end if;
@@ -191,9 +203,8 @@ begin
     v_total := concat_ws(', ', v_total, v_nombre);
   end loop;
   if not exists (select 1 from padel_inscripciones where grupo_id = g.id and estado = 'En espera') then
-    update padel_excepciones set estado = 'Resuelta', resuelto_por = auth.uid(), resuelto_en = padel.ahora(),
-      motivo = 'La lista de espera quedó vacía', revision = revision + 1
-     where causa = 'demanda' and grupo_id = g.id and estado = 'Abierta';
+    perform padel.cerrar_excepcion(id, 'La lista de espera quedó vacía', jsonb_build_object('promovido', v_total))
+      from padel_excepciones where causa = 'demanda' and grupo_id = g.id and estado = 'Abierta';
   end if;
   return v_total;
 end $$;
@@ -267,7 +278,7 @@ begin
     b := padel.buscar_bloque(d->>'bloque_id', p_rev);
     if padel.ahora() < b.inicio then perform padel.rechazar('TODAVIA_NO', 'El alquiler empieza a las ' || padel.hh(b.inicio) || ' del ' || padel.dia(b.inicio) || '. Marcalo Ausente después.'); end if;
     r := padel.cambiar_estado(b, 'Ausente', 'Se queda la seña de $' || b.sena || ' y se libera la franja');
-    if padel.cfg('ausente_suma_uso') = 1 then perform padel.sumar_uso(r); end if;
+    if padel.cfg('ausente_suma_uso') = 1 then perform padel.sumar_uso(r); else perform padel.revisar_umbral(r.cancha_id); end if;
     return jsonb_build_object('entidad','bloque','id',r.id,'mensaje','Ausente: el club retiene la seña de $' || r.sena || ' y la franja quedó libre.');
 
   when 'cancelar' then
@@ -275,6 +286,7 @@ begin
     if v_rol = 'jugador' and (b.tipo <> 'alquiler' or b.jugador_id is distinct from padel.mi_jugador()) then
       raise exception using errcode = '42501', message = 'Esa reserva no es tuya.'; end if;
     if padel.es_intocable(b) then perform padel.rechazar('ESCUELA_INTOCABLE', 'La escuela de menores del sábado a la mañana no se cancela ni se mueve.'); end if;
+    if v_rol = 'recepcion' then perform padel.exigir_sin_excepcion(b); end if;
     if b.inicio <= padel.ahora() and b.estado = 'Confirmada' and b.tipo = 'alquiler' then
       perform padel.rechazar('YA_EMPEZO', 'El alquiler ya empezó. Marcalo Jugada o Ausente.'); end if;
     v_txt := case when v_rol = 'jugador' then coalesce(nullif(trim(d->>'motivo'),''), 'Cancelada por el jugador') else padel.exigir_motivo(d->>'motivo') end;
@@ -287,7 +299,8 @@ begin
               else 'Liberó la franja. La seña de $' || v_int || ' se pierde por cancelar con ' || padel.num(padel.cfg('cancelacion_horas')) || ' h o menos' end;
     r := padel.cambiar_estado(b, 'Cancelada', k, v_txt);
     if v_monto > 0 then perform padel.ingreso(r, 'devolución de seña', -v_monto); end if;
-    perform padel.cerrar_excepciones(b.id, v_txt);
+    perform padel.cerrar_excepciones(b, r, v_txt);
+    perform padel.revisar_umbral(b.cancha_id);
     if v_rol <> 'jugador' then perform padel.avisar(r, 'quedó sin efecto. Motivo: ' || v_txt || '.'); end if;
     return jsonb_build_object('entidad','bloque','id',r.id,'mensaje', k || '.');
 
@@ -302,20 +315,23 @@ begin
   when 'asignar_personal' then
     b := padel.buscar_bloque(d->>'bloque_id', p_rev);
     if b.estado <> 'Confirmada' or b.tipo = 'alquiler' then perform padel.rechazar('TRANSICION_INVALIDA', 'Solo se cambia el profesor de un bloque Confirmado que no sea un alquiler.'); end if;
-    v_antes := padel.foto(b); b.personal_id := nullif(d->>'personal_id','');
+    if v_rol = 'recepcion' then perform padel.exigir_sin_excepcion(b); end if;
+    r := b; b.personal_id := nullif(d->>'personal_id','');
     for x in select * from jsonb_array_elements(padel.revisar_personal(b)) loop
       perform padel.rechazar(x->>'codigo', x->>'mensaje', x - 'mensaje'); end loop;
     if b.inicio <= padel.ahora() then perform padel.rechazar('EN_EL_PASADO', 'Ese bloque ya empezó.'); end if;
+    if r.personal_id is not distinct from b.personal_id then perform padel.rechazar('SIN_CAMBIOS', 'Ese bloque ya está a cargo de esa persona.'); end if;
+    v_antes := to_jsonb(r); v_txt := coalesce(nullif(trim(d->>'motivo'),''), 'Cambio de profesor');
     update padel_bloques set personal_id = b.personal_id, revision = revision + 1 where id = b.id returning * into r;
-    perform padel.evento('bloque', b.id::text, 'personal asignado', v_antes, padel.foto(r),
-      'Queda a cargo ' || coalesce((select nombre from padel_personal where id = r.personal_id), 'nadie'), d->>'motivo');
-    perform padel.cerrar_excepciones(b.id, 'Cambio de profesor');
+    b := jsonb_populate_record(null::padel_bloques, v_antes);
+    perform padel.evento('bloque', b.id::text, 'personal asignado', padel.foto(b), padel.foto(r),
+      'Queda a cargo ' || coalesce((select nombre from padel_personal where id = r.personal_id), 'nadie'), v_txt);
+    perform padel.avisar_cambio(b, r);
+    perform padel.cerrar_excepciones(b, r, v_txt);
     return jsonb_build_object('entidad','bloque','id',b.id,'mensaje','Listo, el bloque quedó a cargo de ' || coalesce((select nombre from padel_personal where id = r.personal_id), 'nadie') || '.');
 
   when 'cerrar_bloque' then
     b := padel.buscar_bloque(d->>'bloque_id', p_rev);
-    if v_rol = 'profesor' and b.personal_id is distinct from padel.mi_personal() then
-      raise exception using errcode = '42501', message = 'Ese bloque no es tuyo.'; end if;
     if b.tipo = 'alquiler' then perform padel.rechazar('TRANSICION_INVALIDA', 'Un alquiler se cierra como Jugada o Ausente.'); end if;
     r := padel.dictar(b);
     return jsonb_build_object('entidad','bloque','id',r.id,'mensaje', padel.nombre_bloque(r) || ' quedó en ' || r.estado || '.');
@@ -330,11 +346,13 @@ begin
     perform padel.exigir_mes_abierto(b.inicio);
     if exists (select 1 from jsonb_object_keys(d->'presentes') q where not exists (select 1 from padel_inscripciones where grupo_id = b.grupo_id and jugador_id = q::uuid and estado = 'Inscripto')) then
       perform padel.rechazar('ALUMNO_AJENO', 'Uno de los alumnos ya no está en el grupo. Actualizá la lista.'); end if;
+    select jsonb_object_agg(jugador_id, presente) into v_antes from padel_asistencias where bloque_id = b.id;
     insert into padel_asistencias select b.id, key::uuid, value::boolean from jsonb_each_text(d->'presentes')
       on conflict (bloque_id, jugador_id) do update set presente = excluded.presente;
     select count(*) filter (where presente), count(*) into v_int, v_monto from padel_asistencias where bloque_id = b.id;
     update padel_bloques set revision = revision + 1 where id = b.id returning * into r;
-    perform padel.evento('bloque', b.id::text, 'asistencia', null, d->'presentes', 'Presentes: ' || v_int || ' de ' || v_monto);
+    perform padel.evento('bloque', b.id::text, 'asistencia', v_antes, d->'presentes', 'Presentes: ' || v_int || ' de ' || v_monto,
+      case when v_antes is not null then coalesce(nullif(trim(d->>'motivo'),''), 'Corrección de la lista') end);
     if b.estado = 'Confirmada' and padel.ahora() >= b.fin then r := padel.dictar(r); end if;
     return jsonb_build_object('entidad','bloque','id',b.id,'mensaje','Asistencia guardada: ' || v_int || ' de ' || v_monto || '.' ||
       case when r.estado = 'Dictada' and b.estado <> 'Dictada' then ' La clase quedó Dictada.' else '' end);
@@ -393,7 +411,7 @@ begin
       select count(*) into v_int from padel_inscripciones where grupo_id = g.id and estado = 'En espera';
       return jsonb_build_object('entidad','inscripcion','id',i.id,'estado',i.estado,'mensaje', 'El cupo de ' || g.nombre || ' está completo. ' || j.nombre || ' quedó en el lugar ' || v_int || ' de la lista de espera.');
     end if;
-    return jsonb_build_object('entidad','inscripcion','id',i.id,'estado',i.estado,'mensaje', j.nombre || ' quedó en ' || g.nombre || '. Quedan ' || g.cupo - v_int - 1 || ' lugares.');
+    return jsonb_build_object('entidad','inscripcion','id',i.id,'estado',i.estado,'mensaje', j.nombre || ' quedó en ' || g.nombre || '. ' || padel.lugares(g.cupo - v_int - 1) || '.');
 
   when 'baja' then
     select * into i from padel_inscripciones where id = (d->>'inscripcion_id')::uuid for update;
@@ -438,10 +456,15 @@ begin
     perform padel.evento('cancha', c.id, 'ficha', jsonb_build_object('umbral',c.umbral_horas,'estado',c.estado), jsonb_build_object('umbral',v_num,'estado',v_txt), 'Ficha actualizada', d->>'motivo');
     if v_txt = 'Cerrada' and c.estado <> 'Cerrada' then
       select count(*) into v_int from padel_bloques where cancha_id = c.id and estado in ('Pendiente','Confirmada') and inicio > padel.ahora();
-      for b in select * from padel_bloques where cancha_id = c.id and estado in ('Pendiente','Confirmada') and inicio > padel.ahora() order by inicio limit 20 loop
+      for b in select * from padel_bloques where cancha_id = c.id and estado in ('Pendiente','Confirmada') and inicio > padel.ahora() order by inicio loop
         perform padel.abrir_excepcion('bloqueo', padel.nombre_bloque(b) || ' del ' || padel.dia(b.inicio) || ' ' || padel.tramo(b.inicio, b.fin) || ' quedó en ' || c.nombre || ', que está cerrada', b.id, null, null);
       end loop;
       return jsonb_build_object('entidad','cancha','id',c.id,'mensaje', c.nombre || ' cerrada. Hay ' || padel.bloques(v_int) || ' para revisar en Excepciones.');
+    end if;
+    if v_txt = 'Habilitada' and c.estado = 'Cerrada' then
+      perform padel.cerrar_excepcion(q.id, c.nombre || ' volvió a abrir', jsonb_build_object('antes', padel.foto(z), 'despues', padel.foto(z)))
+        from padel_excepciones q join padel_bloques z on z.id = q.bloque_id
+       where q.causa = 'bloqueo' and q.estado = 'Abierta' and z.cancha_id = c.id and z.estado in ('Pendiente','Confirmada');
     end if;
     return jsonb_build_object('entidad','cancha','id',c.id,'mensaje','Ficha de ' || c.nombre || ' guardada.');
 
@@ -476,12 +499,14 @@ begin
     perform padel.exigir_revision(t.revision, p_rev, 'El torneo');
     if not (d->>'categoria') = any(t.categorias) then perform padel.rechazar('FALTA_CATEGORIA', 'Ese torneo no tiene la categoría elegida.'); end if;
     if length(trim(coalesce(d->>'nombre',''))) < 3 then perform padel.rechazar('FALTA_NOMBRE', 'Escribí los alias de la pareja.'); end if;
+    if exists (select 1 from padel_parejas where torneo_id = t.id and categoria = d->>'categoria' and estado = 'Inscripta' and lower(nombre) = lower(left(trim(d->>'nombre'), 80))) then
+      perform padel.rechazar('NOMBRE_REPETIDO', 'Esa pareja ya está inscripta en ' || (d->>'categoria') || '.'); end if;
     select count(*) into v_int from padel_parejas where torneo_id = t.id and categoria = d->>'categoria' and estado = 'Inscripta';
     if v_int >= t.cupo_parejas then perform padel.rechazar('CUPO_COMPLETO', 'La categoría ' || (d->>'categoria') || ' ya tiene sus ' || t.cupo_parejas || ' parejas.'); end if;
     insert into padel_parejas (torneo_id, categoria, nombre) values (t.id, d->>'categoria', left(trim(d->>'nombre'), 80)) returning id into v_id;
     update padel_torneos set revision = revision + 1 where id = t.id;
     perform padel.evento('torneo', t.id::text, 'pareja inscripta', jsonb_build_object('parejas',v_int), jsonb_build_object('parejas',v_int + 1), (d->>'nombre') || ' en ' || (d->>'categoria'));
-    return jsonb_build_object('entidad','torneo','id',t.id,'mensaje','Pareja inscripta. Quedan ' || t.cupo_parejas - v_int - 1 || ' lugares en ' || (d->>'categoria') || '.');
+    return jsonb_build_object('entidad','torneo','id',t.id,'mensaje','Pareja inscripta. ' || padel.lugares(t.cupo_parejas - v_int - 1) || ' en ' || (d->>'categoria') || '.');
 
   when 'baja_pareja' then
     select q.* into t from padel_torneos q join padel_parejas z on z.torneo_id = q.id where z.id = (d->>'pareja_id')::uuid for update of q;
@@ -510,7 +535,8 @@ begin
     update padel_planes set estado = 'Aplicada', decidido_por = auth.uid(), decidido_en = padel.ahora(), decision = v_txt, resultado = v_res, revision = revision + 1 where id = pl.id;
     update padel_torneos set estado = 'Programado', revision = revision + 1 where id = pl.torneo_id;
     perform padel.evento('plan', pl.id::text, 'aplicado', jsonb_build_object('estado','Pendiente'), jsonb_build_object('estado','Aplicada') || v_res, 'Todos los cambios se guardaron juntos', v_txt);
-    return jsonb_build_object('entidad','plan','id',pl.id,'mensaje', 'Propuesta aplicada: ' || (v_res->>'aplicados') || ' cambios y ' || (v_res->>'desplazados') || ' actividades desplazadas con aviso.');
+    return jsonb_build_object('entidad','plan','id',pl.id,'mensaje', 'Propuesta aplicada: ' || (v_res->>'aplicados') || case v_res->>'aplicados' when '1' then ' cambio y ' else ' cambios y ' end ||
+      (v_res->>'desplazados') || case v_res->>'desplazados' when '1' then ' actividad desplazada con aviso.' else ' actividades desplazadas con aviso.' end);
 
   when 'rechazar_plan' then
     select * into pl from padel_planes where id = (d->>'plan_id')::uuid for update;
@@ -539,15 +565,16 @@ begin
     if k = 'mover' and e.bloque_id is not null then
       select * into b from padel_bloques where id = e.bloque_id for update;
       if b.estado not in ('Desplazada','Confirmada','Pendiente') then perform padel.rechazar('TRANSICION_INVALIDA', 'El bloque ya está en ' || b.estado || '.'); end if;
-      v_antes := padel.foto(b); v_ini := padel.momento(x, 'fecha', 'hora');
+      v_antes := to_jsonb(b); v_ini := padel.momento(x, 'fecha', 'hora');
       if padel.es_intocable(b) and (v_ini <> b.inicio or x->>'cancha_id' <> b.cancha_id) then
         perform padel.rechazar('ESCUELA_INTOCABLE', 'La escuela de menores del sábado a la mañana no se mueve. Podés cambiar el profesor.'); end if;
       if b.estado = 'Desplazada' then b.estado := coalesce(b.estado_previo, 'Confirmada'); end if;
       b.fin := v_ini + (b.fin - b.inicio); b.inicio := v_ini; b.cancha_id := x->>'cancha_id';
       b.personal_id := coalesce(nullif(x->>'personal_id',''), b.personal_id);
       r := padel.colocar_bloque(b, false, v_txt);
-      perform padel.avisar(r, 'es tu nuevo horario. Si no te sirve, respondé este mensaje.');
-      v_cambios := jsonb_build_object('antes', v_antes, 'despues', padel.foto(r));
+      b := jsonb_populate_record(null::padel_bloques, v_antes);
+      perform padel.avisar_cambio(b, r);
+      v_cambios := jsonb_build_object('antes', padel.foto(b), 'despues', padel.foto(r));
     elsif k = 'programar_mantenimiento' and e.cancha_id is not null then
       b := padel.armar_bloque(jsonb_build_object('tipo','mantenimiento','cancha_id',e.cancha_id,'tarea_id',x->>'tarea_id','personal_id',x->>'personal_id','fecha',x->>'fecha','hora',x->>'hora'));
       r := padel.colocar_bloque(b, false, v_txt); v_cambios := jsonb_build_object('despues', padel.foto(r));
@@ -606,6 +633,13 @@ begin
     insert into padel_personal_niveles select p.id, jsonb_array_elements_text(d->'niveles') where p.puesto = 'profesor';
     delete from padel_personal_sectores where personal_id = p.id;
     insert into padel_personal_sectores select p.id, jsonb_array_elements_text(d->'sectores');
+    -- Quitar un nivel o un sector no puede dejar bloques futuros a cargo de quien ya no los tiene habilitados.
+    for b in select * from padel_bloques where personal_id = p.id and estado = 'Confirmada' and inicio > padel.ahora() order by inicio loop
+      if (b.nivel_id is not null and not exists (select 1 from padel_personal_niveles where personal_id = p.id and nivel_id = b.nivel_id))
+        or not exists (select 1 from padel_personal_sectores q join padel_canchas z on z.sector_id = q.sector_id where q.personal_id = p.id and z.id = b.cancha_id) then
+        perform padel.rechazar('PERSONAL_CON_BLOQUES', p.nombre || ' tiene ' || padel.nombre_bloque(b) || ' el ' || padel.dia(b.inicio) || ' ' ||
+          padel.tramo(b.inicio, b.fin) || ' y necesita ese nivel y sector. Reasigná el bloque antes de quitarlos.', jsonb_build_object('bloque_id', b.id)); end if;
+    end loop;
     perform padel.evento('personal', p.id, 'ficha', v_antes, to_jsonb(p) || jsonb_build_object('niveles', d->'niveles', 'sectores', d->'sectores'), 'Ficha guardada. No cambia lo ya dictado');
     return jsonb_build_object('entidad','personal','id',p.id,'mensaje','Ficha de ' || p.nombre || ' guardada.');
 
@@ -629,6 +663,10 @@ begin
     if k is null then perform padel.rechazar('NO_EXISTE', 'Esa ausencia ya no está activa.'); end if;
     update padel_personal set revision = revision + 1 where id = k returning * into p;
     perform padel.evento('personal', k, 'ausencia anulada', null, null, p.nombre || ' vuelve a estar disponible');
+    perform padel.cerrar_excepcion(q.id, 'Se anuló la ausencia de ' || p.nombre, jsonb_build_object('antes', padel.foto(z), 'despues', padel.foto(z)))
+      from padel_excepciones q join padel_bloques z on z.id = q.bloque_id
+     where q.causa = 'ausencia' and q.estado = 'Abierta' and z.personal_id = k
+       and not exists (select 1 from padel_ausencias w where w.personal_id = k and not w.anulada and z.inicio::date between w.desde and w.hasta);
     return jsonb_build_object('entidad','personal','id',k,'mensaje','Ausencia anulada.');
 
   -- Configuración --------------------------------------------------------------------
@@ -667,8 +705,8 @@ begin
     v_fecha := (k || '-01')::date;
     if exists (select 1 from padel_liquidaciones where periodo = k) then perform padel.rechazar('MES_CERRADO', 'Ese mes ya está liquidado.'); end if;
     if padel.ahora() < v_fecha + interval '1 month' then perform padel.rechazar('TODAVIA_NO', 'El mes todavía no terminó. Se puede cerrar desde el ' || to_char(v_fecha + interval '1 month', 'FMDD/FMMM') || '.'); end if;
-    select count(*) into v_int from padel_bloques where estado in ('Pendiente','Confirmada') and inicio >= v_fecha and inicio < v_fecha + interval '1 month';
-    if v_int > 0 then perform padel.rechazar('BLOQUES_SIN_CERRAR', 'Quedan ' || v_int || ' bloques de ese mes sin cerrar. Marcalos como Jugada, Ausente, Dictada o Cancelada en la grilla.', jsonb_build_object('cantidad', v_int)); end if;
+    select count(*) into v_int from padel_bloques where estado in ('Pendiente','Confirmada','Desplazada') and inicio >= v_fecha and inicio < v_fecha + interval '1 month';
+    if v_int > 0 then perform padel.rechazar('BLOQUES_SIN_CERRAR', case v_int when 1 then 'Queda 1 bloque' else 'Quedan ' || v_int || ' bloques' end || ' de ese mes sin cerrar. En la grilla, marcá cada uno como Jugada, Ausente, Dictada, Realizada o Cancelada.', jsonb_build_object('cantidad', v_int)); end if;
     if not exists (select 1 from padel_horas where periodo = k) then perform padel.rechazar('SIN_DATOS', 'Ese mes no tiene horas para liquidar.'); end if;
     insert into padel_liquidaciones select k, padel.ahora(), auth.uid(), sum(horas), sum(importe) from padel_horas where periodo = k returning importe into v_num;
     perform padel.evento('liquidacion', k, 'cerrada', null, jsonb_build_object('importe', v_num), 'El mes quedó en solo lectura');
@@ -678,6 +716,8 @@ begin
     if not exists (select 1 from padel_liquidaciones where periodo = d->>'periodo') then perform padel.rechazar('MES_ABIERTO', 'Los ajustes son para meses ya cerrados.'); end if;
     if length(trim(coalesce(d->>'motivo',''))) < 10 then perform padel.rechazar('FALTA_MOTIVO', 'Explicá el ajuste en al menos 10 caracteres.'); end if;
     if coalesce((d->>'importe')::numeric, 0) = 0 then perform padel.rechazar('DATOS_INVALIDOS', 'El importe del ajuste no puede ser cero.'); end if;
+    if nullif(d->>'bloque_id','') is not null and not exists (select 1 from padel_horas where bloque_id = (d->>'bloque_id')::uuid and personal_id = d->>'personal_id' and periodo = d->>'periodo') then
+      perform padel.rechazar('DATOS_INVALIDOS', 'Ese bloque no está en la liquidación de esa persona en ese mes.'); end if;
     insert into padel_ajustes (periodo, personal_id, bloque_id, horas, importe, motivo, creado_por, creado_en)
     values (d->>'periodo', d->>'personal_id', nullif(d->>'bloque_id','')::uuid, coalesce((d->>'horas')::numeric, 0), (d->>'importe')::numeric, trim(d->>'motivo'), auth.uid(), padel.ahora()) returning * into a;
     perform padel.evento('ajuste', a.id::text, 'propuesto', null, jsonb_build_object('periodo',a.periodo,'importe',a.importe), 'Todavía no cambia la liquidación', a.motivo);

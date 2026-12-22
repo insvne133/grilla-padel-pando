@@ -231,7 +231,7 @@ begin
     from unnest(array['C3','C4']) ca, (values ('14:00',180),('17:00',60)) h(h,du);
   select * into v_cla from padel_bloques where grupo_id = (select id from padel_grupos where nombre = 'Intermedio') and inicio > v_ahora + interval '1 day' order by inicio limit 1;
   insert into padel_planes (codigo, nombre, origen, estado, fecha_base, agenda_base, motivo, creado_por, creado_en, decidido_por, decidido_en, decision, revision)
-  values (2,'Pasar Intermedio a las 18','reprogramacion','Rechazada', p_hoy - 1, 4, 'Dos alumnos pidieron entrar más temprano', v_rec, v_ahora - interval '2 hours', v_dir, v_ahora - interval '1 hour', 'El resto del grupo no puede llegar a las 18', 2) returning id into v_p;
+  values (2,'Pasar Intermedio a las 18','reprogramacion','Rechazada', p_hoy, 3, 'Dos alumnos pidieron entrar más temprano', v_rec, v_ahora - interval '2 hours', v_dir, v_ahora - interval '1 hour', 'El resto del grupo no puede llegar a las 18', 2) returning id into v_p;
   insert into padel_plan_cambios (plan_id, operacion, bloque_id, bloque_revision, datos) values (v_p,'mover', v_cla.id, 1, jsonb_build_object('fecha',v_cla.inicio::date,'hora','18:00','cancha_id','C3','personal_id','A'));
 
   -- Excepciones abiertas, una por causa
@@ -241,7 +241,7 @@ begin
   select * into r from padel_bloques where personal_id = 'D' and estado = 'Confirmada' and inicio > v_ahora + interval '2 days' order by inicio limit 1;
   insert into padel_ausencias (personal_id, desde, hasta, motivo) values ('D', r.inicio::date, r.inicio::date, 'Licencia por un día');
   insert into padel_excepciones (causa, descripcion, bloque_id, creado_en) values ('ausencia', 'Pickleball iniciación del ' || padel.dia(r.inicio) || ' ' || padel.tramo(r.inicio,r.fin) || ' quedó sin profesor: Profesor D no está', r.id, v_ahora - interval '5 hours');
-  insert into padel_excepciones (causa, descripcion, cancha_id, creado_en) values ('mantenimiento', 'Pickleball 2 llegó a 80 h de uso (umbral 80 h) y tiene ' || (select count(*) from padel_bloques where cancha_id = 'P2' and estado in ('Pendiente','Confirmada') and inicio > v_ahora) || ' bloques en la agenda', 'P2', v_ahora - interval '12 hours');
+  insert into padel_excepciones (causa, descripcion, cancha_id, creado_en) values ('mantenimiento', 'Pickleball 2 llegó a 80 h de uso (umbral 80 h) y tiene ' || padel.bloques((select count(*) from padel_bloques where cancha_id = 'P2' and estado in ('Pendiente','Confirmada') and inicio > v_ahora)) || ' en la agenda', 'P2', v_ahora - interval '12 hours');
   insert into padel_excepciones (causa, descripcion, grupo_id, creado_en) values ('demanda', 'Iniciación adultos tiene el cupo completo y alumnos en lista de espera', (select id from padel_grupos where nombre = 'Iniciación adultos'), v_ahora - interval '2 days');
 
   -- Seis comandos: cinco aplicados con revisiones de agenda consecutivas y uno rechazado sin evento.

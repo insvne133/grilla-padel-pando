@@ -145,12 +145,13 @@ $$;
 
 -- Horas que va a tener la cancha cuando empiece un bloque: lo ya usado más lo agendado antes,
 -- contando desde el último mantenimiento programado que reinicia el contador.
+-- Uno que ya debería estar hecho y nadie registró no cuenta: el contador sigue vencido.
 create function padel.uso_proyectado(p_cancha text, p_inicio timestamp, p_excluir uuid) returns numeric
 language sql stable set search_path = pg_catalog, public, padel as $$
   with corte as (
     select max(b.fin) as fin from padel_bloques b join padel_tareas t on t.id = b.tarea_id
      where b.cancha_id = p_cancha and b.tipo = 'mantenimiento' and b.estado = 'Confirmada'
-       and t.reinicia_uso and b.fin <= p_inicio and b.id is distinct from p_excluir)
+       and t.reinicia_uso and b.fin <= p_inicio and b.fin > padel.ahora() and b.id is distinct from p_excluir)
   select case when (select fin from corte) is null then padel.horas_uso(p_cancha) else 0 end
     + coalesce((select sum(padel.horas(b.inicio, b.fin)) from padel_bloques b
         where b.cancha_id = p_cancha and b.estado in ('Pendiente','Confirmada') and b.tipo <> 'mantenimiento'
@@ -198,6 +199,9 @@ begin
   if b.nivel_id is not null then select deporte, duracion into v_dep, v_dur_ok from padel_niveles where id = b.nivel_id;
   elsif b.tipo = 'mantenimiento' then select deporte, duracion into v_dep, v_dur_ok from padel_tareas where id = b.tarea_id; end if;
   if b.tipo = 'particular' then v_dur_ok := 60; end if;
+  -- Un alquiler conserva precio y duración al moverse: tiene que seguir en una cancha del mismo deporte.
+  if b.tipo = 'alquiler' then
+    select k.deporte into v_dep from padel_bloques x join padel_canchas k on k.id = x.cancha_id where x.id = b.id; end if;
   if v_dep is not null and v_dep <> c.deporte then
     v := v || padel.problema('DEPORTE_INCOMPATIBLE', c.nombre || ' es de ' || replace(c.deporte, 'padel', 'pádel') ||
       ' y esta actividad es de ' || replace(v_dep, 'padel', 'pádel') || '.');
@@ -303,11 +307,10 @@ begin
          and not x.rango && tsrange(b.inicio, b.fin)
       union all select b.inicio, b.fin) d order by inicio loop
     if v_fin is null then v_seguidas := padel.horas(r.inicio, r.fin);
-    elsif r.inicio = v_fin then
-      v_falta := v_falta or v_seguidas + padel.horas(r.inicio, r.fin) > v_max;
+    elsif r.inicio - v_fin < make_interval(mins => p.descanso_min) then  -- la pausa no alcanza: cuentan como seguidos
       v_seguidas := v_seguidas + padel.horas(r.inicio, r.fin);
+      v_falta := v_falta or v_seguidas > v_max;
     else
-      v_falta := v_falta or (v_seguidas >= v_max and r.inicio - v_fin < make_interval(mins => p.descanso_min));
       v_seguidas := padel.horas(r.inicio, r.fin);
     end if;
     v_fin := r.fin;
@@ -322,6 +325,8 @@ end $$;
 -- ───────────── Efectos ─────────────
 
 create function padel.bloques(n bigint) returns text language sql immutable set search_path = pg_catalog as $$ select case n when 1 then '1 bloque' else n || ' bloques' end $$;
+
+create function padel.lugares(n bigint) returns text language sql immutable set search_path = pg_catalog as $$ select case n when 1 then 'Queda 1 lugar' else 'Quedan ' || n || ' lugares' end $$;
 
 create function padel.avisar(b public.padel_bloques, p_que text) returns int
 language plpgsql set search_path = pg_catalog, public, padel as $$
@@ -340,6 +345,23 @@ begin
   return n + k;
 end $$;
 
+-- Aviso de un cambio ya guardado: nuevo horario, o solo quién queda a cargo.
+create function padel.avisar_cambio(p_viejo public.padel_bloques, p_nuevo public.padel_bloques) returns void
+language plpgsql set search_path = pg_catalog, public, padel as $$
+begin
+  if p_viejo.estado <> 'Desplazada' and p_viejo.inicio = p_nuevo.inicio and p_viejo.cancha_id = p_nuevo.cancha_id then
+    if p_viejo.personal_id is not distinct from p_nuevo.personal_id then return; end if;
+    perform padel.avisar(p_nuevo, 'queda a cargo de ' || coalesce((select nombre from padel_personal where id = p_nuevo.personal_id), 'la organización') || '.');
+  else
+    perform padel.avisar(p_nuevo, 'es tu nuevo horario. Si no te sirve, respondé este mensaje.');
+  end if;
+  if p_viejo.personal_id is distinct from p_nuevo.personal_id then
+    insert into padel_avisos (personal_id, bloque_id, texto, creado_en)
+    select p.id, p_nuevo.id, 'Hola, ' || p.nombre || '. ' || padel.nombre_bloque(p_viejo) || ' del ' || padel.dia(p_viejo.inicio) || ' ' ||
+      padel.tramo(p_viejo.inicio, p_viejo.fin) || ' ya no está a tu cargo.', padel.ahora() from padel_personal p where p.id = p_viejo.personal_id;
+  end if;
+end $$;
+
 create function padel.abrir_excepcion(p_causa text, p_desc text, p_bloque uuid, p_cancha text, p_grupo uuid) returns void
 language plpgsql set search_path = pg_catalog, public, padel as $$
 declare v uuid;
@@ -351,10 +373,22 @@ begin
   end if;
 end $$;
 
-create function padel.cerrar_excepciones(p_bloque uuid, p_motivo text) returns void
-language sql set search_path = pg_catalog, public, padel as $$
+-- Cierra una excepción porque su causa desapareció, y lo deja escrito en el historial.
+create function padel.cerrar_excepcion(p_id uuid, p_motivo text, p_cambios jsonb) returns void
+language plpgsql set search_path = pg_catalog, public, padel as $$
+begin
   update padel_excepciones set estado = 'Resuelta', resuelto_por = auth.uid(), resuelto_en = padel.ahora(),
-    motivo = p_motivo, revision = revision + 1 where bloque_id = p_bloque and estado = 'Abierta'
+    motivo = p_motivo, cambios = p_cambios, revision = revision + 1 where id = p_id and estado = 'Abierta';
+  if found then
+    perform padel.evento('excepcion', p_id::text, 'resuelta', jsonb_build_object('estado','Abierta'),
+      jsonb_build_object('estado','Resuelta') || coalesce(p_cambios, '{}'), 'La causa dejó de existir', p_motivo);
+  end if;
+end $$;
+
+create function padel.cerrar_excepciones(p_antes public.padel_bloques, p_despues public.padel_bloques, p_motivo text) returns void
+language sql set search_path = pg_catalog, public, padel as $$
+  select padel.cerrar_excepcion(id, p_motivo, jsonb_build_object('antes', padel.foto(p_antes), 'despues', padel.foto(p_despues)))
+    from padel_excepciones where bloque_id = p_antes.id and estado = 'Abierta'
 $$;
 
 create function padel.desplazar(p_id uuid, p_por text) returns void
@@ -409,7 +443,7 @@ begin
       'Pasó al ' || padel.dia(r.inicio) || ' ' || padel.tramo(r.inicio, r.fin) || ' en ' ||
       (select nombre from padel_canchas where id = r.cancha_id) ||
       coalesce(' con ' || (select nombre from padel_personal where id = r.personal_id), ''), p_motivo);
-    perform padel.cerrar_excepciones(r.id, coalesce(p_motivo, 'Reprogramado'));
+    perform padel.cerrar_excepciones(v_viejo, r, coalesce(p_motivo, 'Reprogramado'));
   end if;
   return r;
 end $$;
@@ -467,9 +501,8 @@ begin
     if c.estado = 'En mantenimiento' then
       update padel_canchas set estado = 'Habilitada', revision = revision + 1 where id = p_cancha;
     end if;
-    update padel_excepciones set estado = 'Resuelta', resuelto_por = auth.uid(), resuelto_en = padel.ahora(),
-      motivo = t.nombre || ' registrado por ' || p.nombre, cambios = jsonb_build_object('horas_previas', v_uso, 'horas', 0),
-      revision = revision + 1 where causa = 'mantenimiento' and cancha_id = p_cancha and estado = 'Abierta';
+    perform padel.cerrar_excepcion(id, t.nombre || ' registrado por ' || p.nombre, jsonb_build_object('horas_previas', v_uso, 'horas', 0))
+      from padel_excepciones where causa = 'mantenimiento' and cancha_id = p_cancha and estado = 'Abierta';
   end if;
   perform padel.evento('cancha', p_cancha, 'mantenimiento', jsonb_build_object('estado', c.estado, 'horas', v_uso),
     jsonb_build_object('estado', case when t.reinicia_uso and c.estado = 'En mantenimiento' then 'Habilitada' else c.estado end,

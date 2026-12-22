@@ -19,7 +19,7 @@ export function MedidorUso({ c }: { c: Pick<FichaCancha, 'horas_uso' | 'umbral_h
     <div>
       <div className="flex items-baseline justify-between gap-2"><span className="font-titulo text-2xl font-extrabold text-cancha tabular-nums">{numero(c.horas_uso)} h</span><span className="text-sm text-gris">umbral {numero(c.umbral_horas)} h</span></div>
       <div role="meter" aria-label={`Uso de ${c.nombre}`} aria-valuenow={c.horas_uso} aria-valuemin={0} aria-valuemax={c.umbral_horas} className="mt-1 h-2.5 overflow-hidden rounded-sm bg-[#dbe2e9]"><div className={`h-full rounded-r-sm ${falta <= 0 ? 'bg-pelota' : 'bg-cancha'}`} style={{ width: `${pct}%` }} /></div>
-      <p className="mt-1 text-sm font-bold">{falta <= 0 ? 'Mantenimiento vencido: no acepta bloques nuevos' : `Faltan ${numero(falta)} h para el mantenimiento`}</p>
+      <p className="mt-1 text-sm font-bold">{falta <= 0 ? 'Mantenimiento vencido: no acepta bloques nuevos' : `${falta === 1 ? 'Falta' : 'Faltan'} ${numero(falta)} h para el mantenimiento`}</p>
     </div>
   )
 }

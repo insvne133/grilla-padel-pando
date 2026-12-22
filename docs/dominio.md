@@ -66,7 +66,7 @@ Jugada, Dictada, Realizada, Ausente y Cancelada son finales. Las transiciones es
 Otros ciclos:
 
 - **Propuesta:** Pendiente → Aplicada, Rechazada o Reemplazada por otra versión.
-- **Excepción:** Abierta → Resuelta o Descartada.
+- **Excepción:** Abierta → Resuelta o Descartada. También se resuelve sola, con su evento, cuando la causa desaparece: se registra el mantenimiento, se anula la ausencia, reabre la cancha o se vacía la lista de espera.
 - **Ajuste:** Pendiente → Aplicado o Rechazado.
 - **Cancha:** Habilitada ↔ En mantenimiento, según el umbral. Dirección puede marcarla Cerrada.
 
@@ -76,14 +76,14 @@ Otros ciclos:
 
 1. No se superpone con otro bloque que ocupa.
 2. Está dentro del horario, de 8 a 24, y en múltiplos de 30 minutos.
-3. No está Cerrada ni con el umbral vencido. Se cuentan también los bloques agendados antes del que se pide: si la harán llegar al umbral, se rechaza desde ese momento.
+3. No está Cerrada ni con el umbral vencido. Se cuentan también los bloques agendados antes del que se pide: si la harán llegar al umbral, se rechaza desde ese momento. Un mantenimiento agendado reinicia la cuenta de ahí en adelante, salvo que su hora haya pasado sin que nadie lo registre.
 4. El Sector A, los sábados de 9 a 12, es de la escuela.
-5. El deporte de la cancha coincide con el del nivel.
+5. El deporte de la cancha coincide con el del nivel. Un alquiler que se mueve sigue en una cancha del mismo deporte, porque conserva su precio.
 
 **Profesor**
 
 1. No tiene otro bloque a esa hora, en ninguna cancha.
-2. Tiene habilitados el nivel y el sector.
+2. Tiene habilitados el nivel y el sector. No se le pueden quitar mientras tenga bloques agendados que los necesiten.
 3. No está ausente ese día.
 4. No supera sus horas por día (7 al inicio).
 5. No pasa de 3 horas seguidas sin su descanso (30 minutos al inicio). Dos bloques separados por menos que el descanso cuentan como seguidos.
