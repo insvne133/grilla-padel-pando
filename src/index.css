@@ -1,0 +1,55 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/montserrat';
+@import '@fontsource-variable/nunito-sans';
+
+@theme {
+  --color-cancha: #0e2a47;
+  --color-cancha-2: #17395d;
+  --color-nave: #f3f5f7;
+  --color-cesped: #2fa36b;
+  --color-cesped-osc: #1c7a4c;
+  --color-pelota: #f2d21b;
+  --color-tinta: #1b1b1b;
+  --color-ladrillo: #d14b3d;
+  --color-ladrillo-osc: #b83c2f;
+  --color-gris: #566372;
+  --color-linea: #d5dce3;
+  --font-titulo: 'Montserrat Variable', sans-serif;
+  --font-texto: 'Nunito Sans Variable', sans-serif;
+}
+
+@layer base {
+  html { font-family: var(--font-texto); color: var(--color-tinta); background: var(--color-nave); }
+  h1, h2, h3 { font-family: var(--font-titulo); color: var(--color-cancha); text-wrap: balance; }
+  button:not(:disabled), summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-pelota); outline-offset: 1px; box-shadow: 0 0 0 5px var(--color-cancha); border-radius: 4px; }
+  dialog { color: inherit; }
+  dialog::backdrop { background: rgb(14 42 71 / 0.55); }
+}
+
+@layer components {
+  .campo { @apply block w-full min-h-11 rounded-md border border-[#9aa7b4] bg-white px-3 py-2 text-base text-tinta; }
+  .campo:disabled { @apply bg-nave text-gris; }
+  .campo[aria-invalid='true'] { @apply border-2 border-ladrillo; }
+  .hoja { @apply rounded-lg border border-linea bg-white; }
+  .tabla { @apply w-full border-collapse text-sm; }
+  .tabla th { @apply border-b-2 border-cancha px-3 py-2 text-left font-titulo text-xs font-semibold text-cancha; }
+  .tabla td { @apply border-b border-linea px-3 py-2.5 align-top; }
+  .tabla .n { @apply text-right tabular-nums whitespace-nowrap; }
+
+  /* Imanes: un color por actividad. El amarillo queda para torneos y conflictos; el verde, para lo libre. */
+  .iman { @apply rounded-[5px] text-left; box-shadow: 0 1.5px 0 rgb(14 42 71 / 0.35); }
+  .iman-torneo { background: #f2d21b; color: #1b1b1b; }
+  .iman-escuela { background: #b83c2f; color: #fff; }
+  .iman-clase { background: #2b69a8; color: #fff; }
+  .iman-particular { background: #b5d3ee; color: #0e2a47; }
+  .iman-alquiler { background: #0e2a47; color: #fff; }
+  .iman-mantenimiento { color: #1b1b1b; background: repeating-linear-gradient(135deg, #dfe4e9 0 6px, #f3f5f7 6px 12px); box-shadow: inset 0 0 0 1px #7b8794; }
+  .iman-pendiente { background: #fff; color: #0e2a47; box-shadow: inset 0 0 0 2px #0e2a47; }
+  .iman-cerrado { opacity: 0.62; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: entrar 0.16s ease-out; }
+  @keyframes entrar { from { opacity: 0; transform: translateY(8px); } }
+}

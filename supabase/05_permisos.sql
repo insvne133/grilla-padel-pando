@@ -82,3 +82,13 @@ create policy leer on public.padel_ajustes for select to authenticated using ((s
 create policy leer on public.padel_permisos for select to authenticated using ((select padel.rol()) = 'direccion');
 create policy leer on public.padel_eventos for select to authenticated using ((select padel.rol()) = 'direccion');
 create policy leer on public.padel_comandos for select to authenticated using ((select padel.rol()) = 'direccion' or actor = (select auth.uid()));
+
+-- Toda función interna que no lo declaró queda con búsqueda de esquema explícita.
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as firma from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'padel' and p.proconfig is null loop
+    execute format('alter function %s set search_path = pg_catalog, public, padel', f.firma);
+  end loop;
+end $$;
