@@ -77,7 +77,7 @@ describe('Reglas de profesor', () => {
   it('una ausencia bloquea y abre excepciones por lo ya agendado', async () => {
     const rev = (await uno(c, `select revision from padel_personal where id = 'B'`)).revision
     const r = await comando(c, 'direccion', 'guardar_ausencia', rev, { personal_id: 'B', desde: VIERNES, hasta: VIERNES, motivo: 'Viaje personal' })
-    expect(r.mensaje).toContain('1 bloques')
+    expect(r.mensaje).toContain('Hay 1 bloque para')
     expect(await cod({ fecha: VIERNES })).toBe('PERSONAL_AUSENTE')
   })
 })

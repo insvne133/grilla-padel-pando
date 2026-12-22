@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run tests/dominio",
     "test:db": "bash tests/db/preparar.sh padel_pruebas && vitest run tests/db",
-    "test:remoto": "vitest run tests/remoto",
+    "test:remoto": "node --env-file=.env node_modules/vitest/vitest.mjs run tests/remoto",
     "tipos": "tsc --noEmit"
   },
   "dependencies": {

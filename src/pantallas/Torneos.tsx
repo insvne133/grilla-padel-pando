@@ -68,7 +68,7 @@ function NuevoTorneo() {
   const cat = useCatalogo()
   const navegar = useNavigate()
   const { aviso, enviando, enviar } = useComando()
-  const sabado = (() => { let f = sumarDias(fechaDe(ahoraEnClub()), 14); while (new Date(`${f}T00:00Z`).getUTCDay() !== 6) f = sumarDias(f, 1); return f })()
+  const sabado = (() => { let f = sumarDias(fechaDe(ahoraEnClub()), 28); while (new Date(`${f}T00:00Z`).getUTCDay() !== 6) f = sumarDias(f, 1); return f })()
   const [f, setF] = useState({ nombre: '', categorias: ['Mixta'], canchas: ['C1', 'C2', 'C3', 'C4'], cupo_parejas: 12, motivo: '', ventanas: [{ fecha: sabado, desde: '14:00', hasta: '23:00' }, { fecha: sumarDias(sabado, 1), desde: '09:00', hasta: '20:00' }] })
   const alternar = (k: 'categorias' | 'canchas', v: string) => setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] })
   const poner = (i: number, x: Partial<Ventana_>) => setF({ ...f, ventanas: f.ventanas.map((v, j) => (j === i ? { ...v, ...x } : v)) })

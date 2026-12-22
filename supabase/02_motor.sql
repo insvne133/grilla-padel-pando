@@ -321,6 +321,8 @@ end $$;
 
 -- ───────────── Efectos ─────────────
 
+create function padel.bloques(n bigint) returns text language sql immutable set search_path = pg_catalog as $$ select case n when 1 then '1 bloque' else n || ' bloques' end $$;
+
 create function padel.avisar(b public.padel_bloques, p_que text) returns int
 language plpgsql set search_path = pg_catalog, public, padel as $$
 declare v_txt text; n int := 0; k int;
@@ -328,7 +330,7 @@ begin
   v_txt := padel.nombre_bloque(b) || ' del ' || padel.dia(b.inicio) || ' ' || padel.tramo(b.inicio, b.fin) || ' en ' ||
     (select nombre from padel_canchas where id = b.cancha_id) || ' ' || p_que;
   insert into padel_avisos (jugador_id, bloque_id, texto, creado_en)
-  select j.id, b.id, 'Hola, ' || j.nombre || '. Te escribimos de Pando Padel Club: ' || v_txt, padel.ahora()
+  select j.id, b.id, 'Hola, ' || j.nombre || '. Te escribimos de Pando Padel Club. ' || v_txt, padel.ahora()
     from padel_jugadores j where j.id = b.jugador_id
       or j.id in (select jugador_id from padel_inscripciones where grupo_id = b.grupo_id and estado = 'Inscripto');
   get diagnostics n = row_count;
@@ -427,7 +429,7 @@ begin
   select count(*) into n from padel_bloques where cancha_id = p_cancha and estado in ('Pendiente','Confirmada')
      and tipo <> 'mantenimiento' and inicio > padel.ahora();
   perform padel.abrir_excepcion('mantenimiento', c.nombre || ' llegó a ' || padel.num(v_uso) || ' h de uso (umbral ' ||
-    padel.num(c.umbral_horas) || ' h) y tiene ' || n || ' bloques agendados', null, p_cancha, null);
+    padel.num(c.umbral_horas) || ' h) y tiene ' || padel.bloques(n) || ' en la agenda', null, p_cancha, null);
 end $$;
 
 create function padel.sumar_uso(b public.padel_bloques) returns void

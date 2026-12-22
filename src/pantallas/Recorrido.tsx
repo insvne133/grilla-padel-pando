@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { plata } from '../dominio/precios.ts'
 import { fechaCorta, fechaDe, fechaLarga } from '../dominio/tiempo.ts'
 import { corteProgramado, programarCorte, rpc, type Corte } from '../lib/api.ts'
+import { traerJugadores } from '../lib/consultas.ts'
 import { useDatos } from '../lib/datos.tsx'
 import { Boton, Estado, Titulo } from '../ui/piezas.tsx'
 
@@ -11,7 +12,7 @@ const enlace = 'inline-flex min-h-11 items-center rounded-md bg-cancha px-4 font
 
 /** Atajos para reproducir los casos del encargo. No agrega reglas: abre los formularios reales con los datos puestos. */
 export function Recorrido() {
-  const d = useDatos(() => rpc<Guia>('padel_guia_demo'), [])
+  const d = useDatos(async () => { const [guia, jugadores] = await Promise.all([rpc<Guia>('padel_guia_demo'), traerJugadores()]); return { ...guia, jugador: jugadores[0]?.id ?? '' } }, [])
   const [corte, setCorte] = useState<Corte>(corteProgramado())
   const cortar = (c: Corte) => { programarCorte(c); setCorte(c) }
   const g = d.datos
@@ -22,10 +23,10 @@ export function Recorrido() {
       {g && <ol className="space-y-4">
         <li className="hoja p-5"><h2 className="text-lg font-bold">Profesor superpuesto</h2>
           {g.viernes ? <><p className="my-2">El {fechaLarga(g.viernes)} Profesor B dicta Avanzado en Cancha 2 de 21 a 22:30. Pedí una particular con él a las 22 en Cancha 4: se rechaza por superposición.</p>
-            <Link className={enlace} to={`/grilla/nuevo?tipo=particular&cancha=C4&fecha=${g.viernes}&hora=22:00&nivel=avanzado&personal=B`}>Abrir el caso</Link></> : <p>La clase del viernes ya no está. Restaurá los datos en Ajustes.</p>}</li>
+            <Link className={enlace} to={`/grilla/nuevo?tipo=particular&cancha=C4&fecha=${g.viernes}&hora=22:00&nivel=avanzado&personal=B&jugador=${g.jugador}`}>Abrir el caso</Link></> : <p>La clase del viernes ya no está. Restaurá los datos en Ajustes.</p>}</li>
         <li className="hoja p-5"><h2 className="text-lg font-bold">Mantenimiento vencido</h2>
           {g.viernes && <><p className="my-2">Ese mismo viernes, Cancha 1 está a 1 hora de su umbral y tiene un alquiler de 90 minutos antes. Pedí la particular a las 19: se rechaza y dice por qué.</p>
-            <Link className={enlace} to={`/grilla/nuevo?tipo=particular&cancha=C1&fecha=${g.viernes}&hora=19:00&nivel=intermedio&personal=B`}>Abrir el caso</Link></>}</li>
+            <Link className={enlace} to={`/grilla/nuevo?tipo=particular&cancha=C1&fecha=${g.viernes}&hora=19:00&nivel=intermedio&personal=B&jugador=${g.jugador}`}>Abrir el caso</Link></>}</li>
         <li className="hoja p-5"><h2 className="text-lg font-bold">Tres alquileres de control</h2>
           <div className="mt-2 overflow-x-auto"><table className="tabla"><thead><tr><th scope="col">Alquiler</th><th scope="col" className="n">Precio</th><th scope="col" className="n">Jugadores</th><th scope="col" className="n">Por jugador</th><th scope="col" className="n">A favor del club</th><th scope="col" className="n">Seña</th></tr></thead>
             <tbody>{g.control?.map((c) => <tr key={c.numero}><td className="whitespace-nowrap">N.º {c.numero}, {fechaCorta(fechaDe(c.inicio))}</td><td className="n">{plata(c.precio)}</td><td className="n">{c.jugadores}</td><td className="n">{plata(c.por_jugador)}</td><td className="n">{plata(c.por_jugador * c.jugadores - c.precio)}</td><td className="n">{plata(c.sena)}</td></tr>)}</tbody></table></div></li>

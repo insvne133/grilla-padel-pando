@@ -187,7 +187,7 @@ begin
     perform padel.evento('inscripcion', i.id::text, 'subió de la lista', jsonb_build_object('estado','En espera'),
       jsonb_build_object('estado','Inscripto'), v_nombre || ' pasó de la lista de espera a ' || g.nombre);
     insert into padel_avisos (jugador_id, texto, creado_en) values (i.jugador_id,
-      'Hola, ' || v_nombre || '. Te escribimos de Pando Padel Club: se liberó un lugar en ' || g.nombre || ' y ya quedaste en el grupo.', padel.ahora());
+      'Hola, ' || v_nombre || '. Te escribimos de Pando Padel Club. Se liberó un lugar en ' || g.nombre || ' y ya quedaste en el grupo.', padel.ahora());
     v_total := concat_ws(', ', v_total, v_nombre);
   end loop;
   if not exists (select 1 from padel_inscripciones where grupo_id = g.id and estado = 'En espera') then
@@ -288,7 +288,7 @@ begin
     r := padel.cambiar_estado(b, 'Cancelada', k, v_txt);
     if v_monto > 0 then perform padel.ingreso(r, 'devolución de seña', -v_monto); end if;
     perform padel.cerrar_excepciones(b.id, v_txt);
-    if v_rol <> 'jugador' then perform padel.avisar(r, 'quedó cancelado. Motivo: ' || v_txt || '.'); end if;
+    if v_rol <> 'jugador' then perform padel.avisar(r, 'quedó sin efecto. Motivo: ' || v_txt || '.'); end if;
     return jsonb_build_object('entidad','bloque','id',r.id,'mensaje', k || '.');
 
   -- Clases, particulares y mantenimiento -----------------------------------
@@ -441,7 +441,7 @@ begin
       for b in select * from padel_bloques where cancha_id = c.id and estado in ('Pendiente','Confirmada') and inicio > padel.ahora() order by inicio limit 20 loop
         perform padel.abrir_excepcion('bloqueo', padel.nombre_bloque(b) || ' del ' || padel.dia(b.inicio) || ' ' || padel.tramo(b.inicio, b.fin) || ' quedó en ' || c.nombre || ', que está cerrada', b.id, null, null);
       end loop;
-      return jsonb_build_object('entidad','cancha','id',c.id,'mensaje', c.nombre || ' cerrada. Hay ' || v_int || ' bloques agendados para revisar en Excepciones.');
+      return jsonb_build_object('entidad','cancha','id',c.id,'mensaje', c.nombre || ' cerrada. Hay ' || padel.bloques(v_int) || ' para revisar en Excepciones.');
     end if;
     return jsonb_build_object('entidad','cancha','id',c.id,'mensaje','Ficha de ' || c.nombre || ' guardada.');
 
@@ -622,7 +622,7 @@ begin
       perform padel.abrir_excepcion('ausencia', padel.nombre_bloque(b) || ' del ' || padel.dia(b.inicio) || ' ' || padel.tramo(b.inicio, b.fin) || ' quedó sin profesor: ' || p.nombre || ' no está', b.id, null, null);
       v_int := v_int + 1;
     end loop;
-    return jsonb_build_object('entidad','personal','id',p.id,'mensaje','Ausencia cargada. ' || case when v_int = 0 then 'No tenía bloques esos días.' else 'Hay ' || v_int || ' bloques para resolver en Excepciones.' end);
+    return jsonb_build_object('entidad','personal','id',p.id,'mensaje','Ausencia cargada. ' || case when v_int = 0 then 'No tenía bloques esos días.' else 'Hay ' || padel.bloques(v_int) || ' para resolver en Excepciones.' end);
 
   when 'anular_ausencia' then
     update padel_ausencias set anulada = true where id = (d->>'ausencia_id')::uuid and not anulada returning personal_id into k;
