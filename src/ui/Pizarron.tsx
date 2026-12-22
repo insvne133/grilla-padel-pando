@@ -26,7 +26,7 @@ export function Pizarron({ columnas, onBloque, angosta, etiqueta }: { columnas: 
       else g.push({ nombre: c.grupo, n: 1, hoy: c.hoy })
     return g
   }, [columnas])
-  const plantilla = { gridTemplateColumns: `2.75rem repeat(${columnas.length}, minmax(${angosta ? '4.1rem' : '6.25rem'}, 1fr))` }
+  const plantilla = { gridTemplateColumns: `2.75rem repeat(${columnas.length}, minmax(${angosta ? '5.1rem' : '6.25rem'}, 1fr))` }
 
   // La semana abre parada en el día de hoy; los anteriores quedan a la izquierda.
   const caja = useRef<HTMLDivElement>(null)
@@ -69,10 +69,10 @@ export function Pizarron({ columnas, onBloque, angosta, etiqueta }: { columnas: 
               return (
                 <button key={b.id} type="button" onClick={() => onBloque(b)}
                   aria-label={`${b.nombre}, ${c.grupo} ${textoTramo(b)}, ${c.titulo}, ${b.estado}${quien ? `, ${quien}` : ''}`}
-                  className={`${claseIman(b)} absolute inset-x-0.5 flex flex-col justify-start overflow-hidden px-1.5 py-1 text-xs leading-tight hover:brightness-110 focus-visible:z-10`}
+                  className={`${claseIman(b)} absolute inset-x-0.5 flex flex-col justify-start overflow-hidden px-1 py-1 text-xs leading-tight hover:brightness-110 focus-visible:z-10`}
                   style={{ top: p.top + 1, height: p.alto - 3 }}>
                   <span className={`font-extrabold ${p.alto >= 60 ? 'line-clamp-2' : 'block truncate'}`}>{b.nombre}</span>
-                  <span className="block truncate tabular-nums">{textoTramo(b).replace('de ', '').replace(' a ', '–')}</span>
+                  <span className="block truncate tracking-tight tabular-nums">{textoTramo(b).replace('de ', '').replace(' a ', '–')}</span>
                   {p.alto >= 50 && quien && <span className="block truncate">{quien}</span>}
                 </button>
               )
