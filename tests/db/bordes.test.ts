@@ -57,7 +57,7 @@ describe('Bordes de excepciones', () => {
     const r = await comando(c, 'recepcion', 'crear_bloque', null, particular())
     const s = await comando(c, 'recepcion', 'asignar_personal', 1, { bloque_id: r.id, personal_id: 'A', motivo: 'Lo pidió el alumno' })
     expect(s.ok).toBe(true)
-    const a = (await c.query(`select coalesce(personal_id, 'alumno') quien, texto from padel_avisos where bloque_id = $1 order by 1`, [r.id])).rows
+    const a = (await c.query(`select coalesce(personal_id, 'alumno') quien, texto from padel_avisos where bloque_id = $1 order by coalesce(personal_id, 'alumno') collate "C"`, [r.id])).rows
     expect(a.map((x) => x.quien)).toEqual(['A', 'B', 'alumno'])
     expect(a[0].texto).toContain('queda a cargo de Profesor A'); expect(a[1].texto).toContain('ya no está a tu cargo')
     expect((await uno(c, `select motivo, antes->>'personal' a, despues->>'personal' d from padel_eventos where entidad_id = $1 and tipo = 'personal asignado'`, [r.id]))).toEqual({ motivo: 'Lo pidió el alumno', a: 'B', d: 'A' })
