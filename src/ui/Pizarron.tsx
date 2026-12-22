@@ -64,9 +64,9 @@ export function Pizarron({ columnas, onBloque, angosta, etiqueta }: { columnas: 
               return (
                 <button key={b.id} type="button" onClick={() => onBloque(b)}
                   aria-label={`${b.nombre}, ${c.grupo} ${textoTramo(b)}, ${c.titulo}, ${b.estado}${quien ? `, ${quien}` : ''}`}
-                  className={`${claseIman(b)} absolute inset-x-0.5 overflow-hidden px-1.5 py-1 text-xs leading-tight hover:brightness-110 focus-visible:z-10`}
+                  className={`${claseIman(b)} absolute inset-x-0.5 flex flex-col justify-start overflow-hidden px-1.5 py-1 text-xs leading-tight hover:brightness-110 focus-visible:z-10`}
                   style={{ top: p.top + 1, height: p.alto - 3 }}>
-                  <span className="block truncate font-extrabold">{b.nombre}</span>
+                  <span className={`font-extrabold ${p.alto >= 60 ? 'line-clamp-2' : 'block truncate'}`}>{b.nombre}</span>
                   <span className="block truncate tabular-nums">{textoTramo(b).replace('de ', '').replace(' a ', '–')}</span>
                   {p.alto >= 50 && quien && <span className="block truncate">{quien}</span>}
                 </button>
