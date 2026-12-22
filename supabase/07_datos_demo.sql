@@ -41,6 +41,15 @@ begin
     padel_parejas, padel_torneos, padel_grupos, padel_canchas, padel_jugadores, padel_ausencias, padel_personal_niveles,
     padel_personal_sectores, padel_tarifas, padel_personal restart identity;
   update padel_agenda set revision = 0, sembrada_el = p_hoy where id = 1;
+  -- Precios, cuotas y reglas también vuelven a los valores del encargo (los mismos que carga 01_esquema.sql).
+  update padel_config c set valor = v.valor, revision = revision + 1 from (values ('apertura',8),('cierre',24),('pico_desde',17),('sena_pct',30),
+    ('redondeo',10),('cancelacion_horas',12),('adicional_torneo_pct',20),('horas_seguidas_max',3),('precio_particular',1200),('ausente_suma_uso',1)) v(clave, valor)
+   where c.clave = v.clave and c.valor <> v.valor;
+  update padel_precios p set precio = v.precio, revision = revision + 1 from (values ('padel',90,'valle',1600),('padel',90,'pico',2200),('padel',60,'valle',1100),
+    ('padel',60,'pico',1500),('pickleball',60,'valle',800),('pickleball',60,'pico',1100)) v(deporte, duracion, franja, precio)
+   where p.deporte = v.deporte and p.duracion = v.duracion and p.franja = v.franja and p.precio <> v.precio;
+  update padel_niveles n set cuota = v.cuota, revision = revision + 1 from (values ('iniciacion',1900),('intermedio',2100),('avanzado',2600),('menores',1500),('pickleball',1400)) v(id, cuota)
+   where n.id = v.id and n.cuota <> v.cuota;
 
   insert into padel_canchas (id, nombre, deporte, sector_id, umbral_horas, orden) values
     ('C1','Cancha 1','padel','A',60,1), ('C2','Cancha 2','padel','A',60,2), ('C3','Cancha 3','padel','B',60,3),

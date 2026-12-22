@@ -6,7 +6,7 @@ Corridas el 22/12/2026. Acá figura solo lo que se ejecutó.
 |---|---|---|
 | `npm run tipos` | Local y GitHub Actions | 0 errores |
 | `npm test` | Local y GitHub Actions | 12 de 12 |
-| `npm run test:db` | GitHub Actions, Postgres 17, con el mismo SQL que Supabase | 73 de 73 |
+| `npm run test:db` | GitHub Actions, Postgres 17, con el mismo SQL que Supabase | 85 de 85 |
 | `npm run test:remoto` con `PROBAR_ALTA=1` | Proyecto real de Supabase | 10 de 10 |
 
 En cada push, GitHub Actions repite las tres primeras.

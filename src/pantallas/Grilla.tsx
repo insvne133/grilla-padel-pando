@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ahoraEnClub, fechaCorta, fechaDe, lunesDe, semanaDe, sumarDias, textoTramo } from '../dominio/tiempo.ts'
 import { traerAgenda, traerPersonal } from '../lib/consultas.ts'
@@ -24,6 +24,15 @@ export function Grilla() {
   const dias = vista === 'dia' ? [fecha] : semanaDe(fecha)
   const agenda = useDatos(() => traerAgenda(lunesDe(fecha), sumarDias(lunesDe(fecha), 6)), [lunesDe(fecha)])
   const personal = useDatos(traerPersonal, [])
+  // La grilla queda abierta todo el día en recepción: se pone al día sola, salvo con una ficha abierta, para no cambiar lo que se está decidiendo.
+  const { recargar } = agenda
+  useEffect(() => {
+    if (elegido) return
+    const f = () => { if (!document.hidden) void recargar() }
+    const t = setInterval(f, 60_000)
+    document.addEventListener('visibilitychange', f)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', f) }
+  }, [elegido, recargar])
   const canchas = cat.canchas.filter((c) => sector === 'todos' || c.sector_id === sector)
   const visibles = (agenda.datos ?? []).filter((b) => canchas.some((c) => c.id === b.cancha_id))
   const enGrilla = visibles.filter((b) => b.ocupa)

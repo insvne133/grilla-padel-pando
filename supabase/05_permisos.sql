@@ -51,7 +51,8 @@ create policy leer on public.padel_grupos for select to authenticated using ((se
 create policy leer on public.padel_inscripciones for select to authenticated using (
   (select padel.es_staff())
   or jugador_id = (select padel.mi_jugador())
-  or grupo_id in (select id from public.padel_grupos where personal_id = (select padel.mi_personal())));
+  or grupo_id in (select id from public.padel_grupos where personal_id = (select padel.mi_personal()))
+  or grupo_id in (select b.grupo_id from public.padel_bloques b where b.personal_id = (select padel.mi_personal())));  -- quien cubre una clase pasa lista
 create policy leer on public.padel_jugadores for select to authenticated using (
   (select padel.es_staff())
   or user_id = (select auth.uid())

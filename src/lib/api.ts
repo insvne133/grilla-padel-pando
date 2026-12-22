@@ -19,7 +19,8 @@ export const programarCorte = (c: Corte) => { corte = c }
 export const corteProgramado = () => corte
 
 const interpretar = (e: { message?: string; code?: string }, estado: number) => {
-  if (e.code === '42501' || estado === 401 || estado === 403) return new ErrorDePermiso(e.message || 'Tu rol no tiene permiso para esto.')
+  if (estado === 401) return new ErrorDePermiso('Tu sesión venció. Salí y volvé a ingresar.')
+  if (e.code === '42501' || estado === 403) return new ErrorDePermiso(e.message || 'Tu rol no tiene permiso para esto.')
   if (e.code === '22023') return new Error(e.message)
   return new ErrorDeRed('No pudimos comunicarnos con la base.')
 }

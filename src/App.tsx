@@ -1,5 +1,5 @@
 import { AlertTriangle, BarChart3, CalendarDays, CalendarPlus, ClipboardList, GitCompareArrows, GraduationCap, ListChecks, LogOut, Menu, Settings, Ticket, Trophy, Users, Wallet, Warehouse, X } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { configurada, leer, supabase } from './lib/api.ts'
 import { Notificaciones, ProveedorCatalogo, ProveedorSesion, useDatos, useSesion } from './lib/datos.tsx'
@@ -8,7 +8,8 @@ import { Disponibilidad, Ingreso } from './pantallas/Publicas.tsx'
 import { Aviso, Boton } from './ui/piezas.tsx'
 import { Marca, Pelota } from './ui/Marca.tsx'
 
-const perezosa = <K extends string>(f: () => Promise<Record<K, ComponentType>>, k: K) => lazy(async () => ({ default: (await f())[k] }))
+const pendientes: (() => Promise<unknown>)[] = []
+const perezosa = <K extends string>(f: () => Promise<Record<K, ComponentType>>, k: K) => { pendientes.push(f); return lazy(async () => ({ default: (await f())[k] })) }
 const Grilla = perezosa(() => import('./pantallas/Grilla.tsx'), 'Grilla')
 const NuevoBloque = perezosa(() => import('./pantallas/NuevoBloque.tsx'), 'NuevoBloque')
 const Panel = perezosa(() => import('./pantallas/Panel.tsx'), 'Panel')
@@ -54,12 +55,23 @@ function PantallaCompleta({ children }: { children: React.ReactNode }) {
   return <main className="grid min-h-dvh place-items-center p-6"><div className="w-full max-w-md">{children}</div></main>
 }
 
+/** Si una pantalla no se puede abrir (se cortó la red o se publicó otra versión), lo dice en vez de dejar todo en blanco. */
+class Contencion extends Component<{ children: ReactNode }, { fallo: boolean }> {
+  state = { fallo: false }
+  static getDerivedStateFromError = () => ({ fallo: true })
+  render() {
+    return this.state.fallo ? <Aviso aviso={{ tono: 'red', texto: 'No pudimos abrir esta pantalla. Revisá tu conexión y volvé a cargarla.' }}><Boton variante="texto" className="px-0" onClick={() => location.reload()}>Volver a cargar</Boton></Aviso> : this.props.children
+  }
+}
+
 function Marco() {
   const { perfil, salir } = useSesion()
   const rol = perfil!.rol
   const lugar = useLocation()
   const [menu, setMenu] = useState(false)
   useEffect(() => { setMenu(false); window.scrollTo(0, 0) }, [lugar.pathname])
+  // Con la sesión abierta se traen todas las pantallas: cambiar de sección sigue andando aunque se corte la red.
+  useEffect(() => { const t = setTimeout(() => pendientes.forEach((f) => f().catch(() => {})), 1500); return () => clearTimeout(t) }, [])
   const enlaces = ENLACES.filter((e) => e.roles.includes(rol))
   const staff = rol === 'direccion' || rol === 'recepcion'
   const abiertas = useDatos(async () => (staff ? (await leer<{ id: string }[]>(supabase.from('padel_excepciones').select('id').eq('estado', 'Abierta'))).length : 0), [staff])
@@ -102,7 +114,7 @@ function Marco() {
         {staff && menu && <div className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto px-3 pb-3"><nav aria-label="Secciones"><ul>{enlaces.map(item)}</ul></nav>{cuenta}</div>}
       </header>
       <main id="contenido" tabIndex={-1} className={`min-w-0 outline-none ${staff ? 'p-4 sm:p-6' : 'mx-auto max-w-3xl p-4 pb-28 sm:p-6 sm:pb-28'}`}>
-        <Suspense fallback={<p role="status" className="py-10 text-center text-gris">Cargando…</p>}><Outlet /></Suspense>
+        <Contencion key={lugar.pathname}><Suspense fallback={<p role="status" className="py-10 text-center text-gris">Cargando…</p>}><Outlet /></Suspense></Contencion>
       </main>
       {rol === 'jugador' && (
         <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-white">

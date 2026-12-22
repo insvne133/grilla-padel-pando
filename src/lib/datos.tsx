@@ -86,14 +86,18 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const usuario = useRef<string | null>(null)
   const cargar = useCallback(async () => {
-    setError(null)
     const { data } = await supabase.auth.getSession()
-    if (!data.session) { setPerfil(null); setCargando(false); return }
+    // Al volver a la pestaña supabase-js repite SIGNED_IN. Si es la misma persona no se recarga nada: se perderían los formularios abiertos.
+    if (data.session && data.session.user.id === usuario.current) return
+    setError(null)
+    if (!data.session) { usuario.current = null; setPerfil(null); setCargando(false); return }
     setCargando(true)
     try {
       const p = await rpc<Perfil | null>('padel_mi_perfil')
       if (!p) setError('Tu cuenta no tiene un perfil del club. Pedile a dirección que lo revise.')
+      usuario.current = p && data.session.user.id
       setPerfil(p)
     } catch (e) {
       setError((e as Error).message)
@@ -109,7 +113,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     })
     return () => data.subscription.unsubscribe()
   }, [cargar])
-  const salir = async () => { await supabase.auth.signOut({ scope: 'local' }); sessionStorage.clear(); setPerfil(null) }
+  const salir = async () => { await supabase.auth.signOut({ scope: 'local' }); sessionStorage.clear(); usuario.current = null; setError(null); setPerfil(null) }
   return <Contexto.Provider value={{ perfil, cargando, error, reintentar: () => void cargar(), salir }}>{children}</Contexto.Provider>
 }
 

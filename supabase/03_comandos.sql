@@ -47,6 +47,8 @@ begin
   perform padel.exigir_transicion(b, p_hacia);
   update padel_bloques set estado = p_hacia, revision = revision + 1 where id = b.id returning * into r;
   perform padel.evento('bloque', b.id::text, lower(p_hacia), padel.foto(b), padel.foto(r), p_efecto, p_motivo);
+  -- Un bloque que ya terminó no deja una excepción que nadie pueda resolver. Cancelar la cierra con su motivo.
+  if p_hacia in ('Jugada','Ausente','Dictada','Realizada') then perform padel.cerrar_excepciones(b, r, 'El bloque terminó en ' || p_hacia); end if;
   return r;
 end $$;
 
@@ -252,7 +254,9 @@ begin
   case p_tipo
 
   -- Alquileres ------------------------------------------------------------
+  -- Un alta nunca acepta un id de afuera: con el de un bloque existente lo estaría moviendo sin revisar su dueño ni su revisión.
   when 'crear_alquiler' then
+    d := d - 'id';
     if v_rol = 'jugador' then d := d || jsonb_build_object('jugador_id', padel.mi_jugador()); end if;
     b := padel.armar_bloque(d || '{"tipo":"alquiler"}');
     r := padel.colocar_bloque(b, false);
@@ -307,7 +311,7 @@ begin
   -- Clases, particulares y mantenimiento -----------------------------------
   when 'crear_bloque' then
     if d->>'tipo' = 'torneo' then perform padel.rechazar('TIPO_INVALIDO', 'Los torneos se cargan desde Torneos, como propuesta.'); end if;
-    b := padel.armar_bloque(d);
+    b := padel.armar_bloque(d - 'id');
     r := padel.colocar_bloque(b, false);
     return jsonb_build_object('entidad','bloque','id',r.id,'numero',r.numero,'mensaje', 'Bloque N.º ' || r.numero || ' confirmado: ' ||
       padel.nombre_bloque(r) || ', ' || padel.dia(r.inicio) || ' ' || padel.tramo(r.inicio, r.fin) || '.');
@@ -388,6 +392,7 @@ begin
     if exists (select 1 from padel_bloques where grupo_id = g.id and estado in ('Confirmada','Desplazada') and inicio > padel.ahora()) then
       perform padel.rechazar('GRUPO_CON_CLASES', g.nombre || ' tiene clases agendadas. Cancelalas antes de archivar el grupo.'); end if;
     update padel_grupos set archivado = true, revision = revision + 1 where id = g.id;
+    perform padel.cerrar_excepcion(id, 'El grupo se archivó', null) from padel_excepciones where causa = 'demanda' and grupo_id = g.id and estado = 'Abierta';
     perform padel.evento('grupo', g.id::text, 'archivado', jsonb_build_object('archivado',false), jsonb_build_object('archivado',true), 'Sale de las listas y conserva su historial', padel.exigir_motivo(d->>'motivo'));
     return jsonb_build_object('entidad','grupo','id',g.id,'mensaje', g.nombre || ' quedó archivado.');
 
@@ -452,6 +457,7 @@ begin
     if v_txt not in ('Habilitada','Cerrada') then v_txt := c.estado; end if;
     if v_txt = 'Habilitada' and padel.horas_uso(c.id) >= v_num then
       perform padel.rechazar('MANTENIMIENTO_VENCIDO', c.nombre || ' lleva ' || padel.num(padel.horas_uso(c.id)) || ' h y el umbral es ' || padel.num(v_num) || ' h. Se habilita registrando el mantenimiento.'); end if;
+    if v_txt = 'En mantenimiento' and padel.horas_uso(c.id) < v_num then v_txt := 'Habilitada'; end if; -- con el umbral nuevo ya no está vencida
     update padel_canchas set umbral_horas = v_num, estado = v_txt, revision = revision + 1 where id = c.id;
     perform padel.evento('cancha', c.id, 'ficha', jsonb_build_object('umbral',c.umbral_horas,'estado',c.estado), jsonb_build_object('umbral',v_num,'estado',v_txt), 'Ficha actualizada', d->>'motivo');
     if v_txt = 'Cerrada' and c.estado <> 'Cerrada' then
@@ -460,6 +466,10 @@ begin
         perform padel.abrir_excepcion('bloqueo', padel.nombre_bloque(b) || ' del ' || padel.dia(b.inicio) || ' ' || padel.tramo(b.inicio, b.fin) || ' quedó en ' || c.nombre || ', que está cerrada', b.id, null, null);
       end loop;
       return jsonb_build_object('entidad','cancha','id',c.id,'mensaje', c.nombre || ' cerrada. Hay ' || padel.bloques(v_int) || ' para revisar en Excepciones.');
+    end if;
+    if v_txt = 'Habilitada' then
+      perform padel.cerrar_excepcion(id, 'El umbral pasó a ' || padel.num(v_num) || ' h', jsonb_build_object('umbral', v_num, 'horas', padel.horas_uso(c.id)))
+        from padel_excepciones where causa = 'mantenimiento' and cancha_id = c.id and estado = 'Abierta';
     end if;
     if v_txt = 'Habilitada' and c.estado = 'Cerrada' then
       perform padel.cerrar_excepcion(q.id, c.nombre || ' volvió a abrir', jsonb_build_object('antes', padel.foto(z), 'despues', padel.foto(z)))
@@ -599,6 +609,10 @@ begin
     end if;
     update padel_excepciones set estado = 'Resuelta', resuelto_por = auth.uid(), resuelto_en = padel.ahora(), motivo = v_txt, cambios = v_cambios, revision = e.revision + 1 where id = e.id;
     perform padel.evento('excepcion', e.id::text, 'resuelta', jsonb_build_object('estado','Abierta'), jsonb_build_object('estado','Resuelta') || v_cambios, coalesce(x->>'texto', k), v_txt);
+    -- Se resolvió para una persona. Si queda gente en espera, el pedido sigue abierto en una excepción nueva.
+    if e.grupo_id is not null and exists (select 1 from padel_inscripciones where grupo_id = e.grupo_id and estado = 'En espera') then
+      perform padel.abrir_excepcion('demanda', (select nombre from padel_grupos where id = e.grupo_id) || ' tiene el cupo completo y alumnos en lista de espera', null, null, e.grupo_id);
+    end if;
     return jsonb_build_object('entidad','excepcion','id',e.id,'mensaje','Excepción resuelta. Quedó registrada con tu motivo.');
 
   when 'marcar_avisado' then
@@ -676,7 +690,11 @@ begin
     perform padel.exigir_revision(v_int, p_rev, 'El parámetro');
     if not exists (select 1 from padel_config where clave = d->>'clave' and (d->>'valor')::numeric between minimo and maximo) then
       perform padel.rechazar('DATOS_INVALIDOS', (select 'El valor va de ' || padel.num(minimo) || ' a ' || padel.num(maximo) || '.' from padel_config where clave = d->>'clave')); end if;
+    if d->>'clave' <> 'horas_seguidas_max' and (d->>'valor')::numeric <> trunc((d->>'valor')::numeric) then
+      perform padel.rechazar('DATOS_INVALIDOS', 'Ese valor va sin decimales.'); end if;
     update padel_config set valor = (d->>'valor')::numeric, revision = revision + 1 where clave = d->>'clave';
+    if padel.cfg('apertura') >= padel.cfg('cierre') or padel.cfg('pico_desde') not between padel.cfg('apertura') and padel.cfg('cierre') then
+      perform padel.rechazar('DATOS_INVALIDOS', 'La apertura va antes del cierre, y la franja pico empieza entre las dos.'); end if;
     perform padel.evento('config', d->>'clave', 'valor', to_jsonb(v_num), d->'valor', 'Rige para lo nuevo. Lo confirmado conserva sus valores');
     return jsonb_build_object('entidad','config','id',d->>'clave','mensaje','Guardado. Rige para lo nuevo; lo confirmado conserva sus valores.');
 

@@ -91,13 +91,14 @@ export function Titulo({ children, bajada, acciones }: { children: ReactNode; ba
 export function Ventana({ titulo, abierta, onCerrar, children }: { titulo: string; abierta: boolean; onCerrar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
+  const desdeFondo = useRef(false) // seleccionar texto y soltar el mouse afuera no es tocar el fondo
   useEffect(() => {
     const d = ref.current!
     if (abierta && !d.open) d.showModal()
     if (!abierta && d.open) d.close()
   }, [abierta])
   return (
-    <dialog ref={ref} aria-labelledby={id} onClose={onCerrar} onClick={(e) => { if (e.target === ref.current) onCerrar() }}
+    <dialog ref={ref} aria-labelledby={id} onClose={onCerrar} onPointerDown={(e) => { desdeFondo.current = e.target === ref.current }} onClick={(e) => { if (e.target === ref.current && desdeFondo.current) onCerrar() }}
       className="m-0 h-dvh max-h-none w-full max-w-none bg-white p-0 sm:ml-auto sm:w-[30rem]">
       {abierta && (
         <div className="flex min-h-full flex-col">

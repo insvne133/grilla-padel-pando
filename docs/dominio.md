@@ -66,7 +66,7 @@ Jugada, Dictada, Realizada, Ausente y Cancelada son finales. Las transiciones es
 Otros ciclos:
 
 - **Propuesta:** Pendiente → Aplicada, Rechazada o Reemplazada por otra versión.
-- **Excepción:** Abierta → Resuelta o Descartada. También se resuelve sola, con su evento, cuando la causa desaparece: se registra el mantenimiento, se anula la ausencia, reabre la cancha o se vacía la lista de espera.
+- **Excepción:** Abierta → Resuelta o Descartada. También se resuelve sola, con su evento, cuando la causa desaparece: se registra el mantenimiento o se sube el umbral, el bloque termina, se archiva el grupo, se anula la ausencia, reabre la cancha o se vacía la lista de espera.
 - **Ajuste:** Pendiente → Aplicado o Rechazado.
 - **Cancha:** Habilitada ↔ En mantenimiento, según el umbral. Dirección puede marcarla Cerrada.
 
@@ -138,6 +138,8 @@ Tres alquileres de control:
 ## Seguridad
 
 - RLS está activa en todas las tablas y solo hay políticas de lectura. Los roles de la API no tienen permiso de escritura.
+- Un alta genera siempre su propio id: el que venga en el pedido se ignora, así no puede apuntar a un bloque ajeno.
+- Quien cubre una clase ve la lista de ese grupo, aunque el grupo sea de otro profesor.
 - El rol se lee de `padel_perfiles`, nunca de lo que envía el navegador.
 - Las funciones públicas son `security definer` con esquema de búsqueda fijo y verifican el rol al entrar. El asesor de Supabase las señala por ser ejecutables con sesión: es a propósito, son la única puerta.
 - Las funciones internas viven en el esquema `padel`, que la API no expone.

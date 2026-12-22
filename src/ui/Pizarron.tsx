@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { posicion } from '../dominio/ocupacion.ts'
-import { deMinutos, textoTramo } from '../dominio/tiempo.ts'
+import { deMinutos, textoTramo, tramoEnMinutos } from '../dominio/tiempo.ts'
 import { useCatalogo } from '../lib/datos.tsx'
 import { NOMBRE_TIPO, type Bloque, type TipoBloque } from '../lib/tipos.ts'
 
@@ -12,7 +12,12 @@ export const claseIman = (b: Pick<Bloque, 'tipo' | 'estado'>) =>
 
 /** El pizarrón de recepción: una columna por cancha o por persona, un imán por bloque. */
 export function Pizarron({ columnas, onBloque, angosta, etiqueta }: { columnas: Columna[]; onBloque: (b: Bloque) => void; angosta?: boolean; etiqueta: string }) {
-  const { apertura, cierre } = useCatalogo()
+  const cat = useCatalogo()
+  // Si el horario del club cambió, lo que ya estaba agendado afuera se sigue viendo.
+  const [apertura, cierre] = useMemo(() => {
+    const t = columnas.flatMap((c) => c.bloques.map(tramoEnMinutos))
+    return [Math.min(cat.apertura, ...t.map((x) => Math.floor(x.desde / 60))), Math.max(cat.cierre, ...t.map((x) => Math.ceil(x.hasta / 60)))]
+  }, [columnas, cat.apertura, cat.cierre])
   const horas = Array.from({ length: cierre - apertura }, (_, i) => apertura + i)
   const altura = horas.length * 2 * ALTO
   const grupos = useMemo(() => {

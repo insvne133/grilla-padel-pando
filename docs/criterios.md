@@ -10,7 +10,7 @@ Qué se comprobó, dónde está la prueba y cómo repetirlo a mano. Las cuentas 
 
 | # | Criterio | Prueba automática | Cómo verlo en la app |
 |---|---|---|---|
-| 1 | Un jugador solo lee sus reservas, por consulta directa | `supabase.test.ts`: cada jugador pide todas las filas y después el id de una ajena. `permisos.test.ts`: cada tabla con cada rol | `jugador1` y `jugador2` en dos ventanas |
+| 1 | Un jugador solo lee sus reservas, por consulta directa | `supabase.test.ts`: cada jugador pide todas las filas y después el id de una ajena. `permisos.test.ts`: cada tabla con cada rol. `segunda-revision.test.ts`: tampoco mueve una ajena mandando su id en un alta | `jugador1` y `jugador2` en dos ventanas |
 | 2 | Superposición con igual o mayor prioridad, y con cuál choca | `reglas.test.ts`: «Cancha 4 ya está tomada por Alquiler de 10 a 11:30» | Grilla → Nuevo bloque sobre uno existente |
 | 3 | Profesor con nivel y sector habilitados, nunca en dos bloques | `reglas.test.ts`: nivel, sector, puesto. `bordes.test.ts`: tampoco se le puede quitar un nivel que tiene agendado | Nuevo bloque → Clase particular: cada profesor dice por qué no puede |
 | 4 | Horas máximas por día y descanso | `reglas.test.ts`: 7 h y 3 h seguidas. `bordes.test.ts`: una pausa corta no cuenta como descanso | Personal → ficha → horas y descanso |
@@ -24,7 +24,7 @@ Qué se comprobó, dónde está la prueba y cómo repetirlo a mano. Las cuentas 
 | 12 | Última combinación de cancha y profesor | `reserva-conjunta.test.ts`: dos sesiones a la vez y veinte a la vez dejan un bloque, sin clase huérfana | Dos ventanas con el mismo formulario |
 | 13 | Mismo id, un solo efecto | `reserva-conjunta.test.ts` y `supabase.test.ts` | Recorrido → Cortar después de confirmar, y reintentar |
 | 14 | Revisión desactualizada conserva todo y dice qué falló | `reserva-conjunta.test.ts`, `reglas.test.ts`: la huella de todas las tablas no cambia | Dos ventanas sobre el mismo bloque |
-| 15 | Concurrencia y vuelta atrás | `reserva-conjunta.test.ts`: error provocado después de la primera escritura | Solo automática |
+| 15 | Concurrencia y vuelta atrás | `reserva-conjunta.test.ts`: error provocado después de la primera escritura | Solo automática. `azar.test.ts`: 900 operaciones al azar, con once reglas y el descanso controlados después de cada una |
 | 16 | Historial, valores aplicados y ajuste vinculado | `reglas.test.ts`: un cambio de precio no toca lo reservado, el ajuste no reescribe el cierre. `bordes.test.ts`: la corrección guarda cómo estaba | Historial en cada ficha; Liquidación → Crear ajuste |
 | 17 | Resúmenes y exportaciones concilian, sin 0 % inventado | `reglas.test.ts`: ocupación e ingresos contra sus registros. `dominio.test.ts`: el CSV suma lo mismo que la pantalla | Panel en una semana de 2025: «Esa semana no tiene actividad» |
 | 18 | Repositorio, README, SQL, `.env.example` y URL | GitHub Actions corre las pruebas en cada push | Este repositorio |

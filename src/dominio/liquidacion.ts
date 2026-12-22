@@ -32,7 +32,7 @@ const celda = (v: unknown) => {
   const t = String(v ?? '')
   // Un texto que empieza con = + - @ se ejecutaría como fórmula al abrirlo en una planilla.
   const seguro = typeof v === 'string' && /^[=+\-@]/.test(t) ? `'${t}` : t
-  return /[";\n]/.test(seguro) ? `"${seguro.replaceAll('"', '""')}"` : seguro
+  return /[";\r\n]/.test(seguro) ? `"${seguro.replaceAll('"', '""')}"` : seguro
 }
 const decimal = (n: number) => String(n).replace('.', ',')
 

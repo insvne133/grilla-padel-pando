@@ -185,6 +185,8 @@ begin
 
   if extract(minute from b.inicio) not in (0, 30) or extract(second from b.inicio) <> 0 then
     v := v || padel.problema('HORA_INVALIDA', 'La hora de inicio va en múltiplos de 30 minutos.');
+  elsif extract(minute from b.fin) not in (0, 30) then
+    v := v || padel.problema('HORA_INVALIDA', 'La hora de fin va en múltiplos de 30 minutos.');
   end if;
   if b.inicio < b.inicio::date + make_interval(hours => padel.cfg('apertura')::int)
      or b.fin > b.inicio::date + make_interval(hours => padel.cfg('cierre')::int) then
