@@ -1,13 +1,13 @@
 # Pruebas y resultados observados
 
-Corridas el 22/12/2026. Acá figura solo lo que se ejecutó.
+Corridas el 22 y el 23/12/2026. Acá figura solo lo que se ejecutó.
 
 | Prueba | Dónde corrió | Resultado |
 |---|---|---|
 | `npm run tipos` | Local y GitHub Actions | 0 errores |
-| `npm test` | Local y GitHub Actions | 12 de 12 |
+| `npm test` | Local y GitHub Actions | 14 de 14 |
 | `npm run test:db` | GitHub Actions, Postgres 17, con el mismo SQL que Supabase | 85 de 85 |
-| `npm run test:remoto` con `PROBAR_ALTA=1` | Proyecto real de Supabase | 10 de 10 |
+| `npm run test:remoto` con `PROBAR_ALTA=1` | Proyecto real de Supabase | 10 de 10. Las nueve primeras se repitieron después de la última actualización de la base; la del alta de cuenta, que no cambió, no |
 
 En cada push, GitHub Actions repite las tres primeras.
 
@@ -52,6 +52,7 @@ Con un navegador automatizado, sobre una base local:
 - Rechazo por profesor superpuesto y por mantenimiento, con el formulario intacto.
 - Corte antes de enviar y corte después de confirmar: aviso visible, datos intactos y una sola reserva al reintentar.
 - Seña, torneo, aplicar una propuesta con dos desplazados, resolver una excepción, marcar un aviso, exportar el CSV, cerrar el mes, aplicar un ajuste, registrar un mantenimiento, cargar una ausencia y cambiar un precio.
+- Arrastrar un alquiler a otra cancha y confirmar, cancelar el arrastre con Escape, intentar llevarlo a una cancha de otro deporte, elegir la duración sobre un espacio libre, buscar y resaltar por actividad. Con recepción, el arrastre termina en una propuesta.
 - Borrador de un bloque recuperado al recargar la página y descartado con su botón. Segunda versión de una propuesta.
 - Jugador: reservar, cancelar y entrar en lista de espera. Profesor: `.ics` y asistencia.
 

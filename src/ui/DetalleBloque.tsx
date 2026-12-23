@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { textoInvitacion } from '../dominio/compartir.ts'
+import { esIntocable } from '../dominio/ocupacion.ts'
 import { plata } from '../dominio/precios.ts'
-import { ahoraEnClub, diaSemana, fechaDe, fechaLarga, horaDe, textoTramo } from '../dominio/tiempo.ts'
+import { ahoraEnClub, fechaDe, fechaLarga, horaDe, textoTramo } from '../dominio/tiempo.ts'
 import { rpc } from '../lib/api.ts'
 import { useCatalogo, useComando, useDatos, useSesion } from '../lib/datos.tsx'
 import { NOMBRE_TIPO, PRIORIDAD, type Bloque } from '../lib/tipos.ts'
@@ -30,7 +31,7 @@ function Ficha({ b, onActualizar }: { b: Bloque; onActualizar: () => void }) {
   const ahora = ahoraEnClub()
   const empezo = b.inicio <= ahora
   const termino = b.fin <= ahora
-  const intocable = b.tipo === 'escuela' && diaSemana(fechaDe(b.inicio)) === 6 && horaDe(b.inicio) < '12:00' && horaDe(b.fin) > '09:00'
+  const intocable = esIntocable(b)
   const decide = b.estado !== 'Desplazada' || perfil!.rol === 'direccion' // lo desplazado lo resuelve dirección
   const vivo = ['Pendiente', 'Confirmada', 'Desplazada'].includes(b.estado)
   const accion = async (tipo: string, datos: Record<string, unknown> = {}) => { const r = await enviar(tipo, b.revision, { bloque_id: b.id, ...datos }); if (r?.ok) setPaso(null) }

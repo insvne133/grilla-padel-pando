@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { textoPorcentaje } from '../dominio/ocupacion.ts'
 import { numero, plata } from '../dominio/precios.ts'
 import { ahoraEnClub, fechaCorta, fechaDe, lunesDe, momentoCorto, sumarDias } from '../dominio/tiempo.ts'
@@ -46,7 +47,7 @@ export function Panel() {
             <p className="mb-3 text-gris">Horas con bloque sobre horas abiertas. Valle: lunes a viernes de {cat.apertura} a {cat.pico_desde}. Pico: de {cat.pico_desde} a {cat.cierre} y fines de semana.</p>
             <table className="w-full table-fixed border-separate border-spacing-y-1.5">
               <thead><tr className="text-left text-sm"><th scope="col" className="w-24 sm:w-32">Cancha</th>{global.map((g) => <th key={g.f} scope="col" className="pl-3">{g.f === 'valle' ? 'Valle' : 'Pico'}, {textoPorcentaje(g.pct)} en total</th>)}</tr></thead>
-              <tbody>{cat.canchas.map((k) => <tr key={k.id}><th scope="row" className="text-left font-bold">{k.nombre}</th>{(['valle', 'pico'] as const).map((f) => {
+              <tbody>{cat.canchas.map((k) => <tr key={k.id}><th scope="row" className="text-left font-bold"><Link to={`/grilla?vista=semana&fecha=${lunes}&sector=${k.sector_id}`} title={`Ver el Sector ${k.sector_id} en la grilla`} className="underline decoration-linea underline-offset-4 hover:decoration-cancha">{k.nombre}</Link></th>{(['valle', 'pico'] as const).map((f) => {
                 const o = d.ocupacion.find((x) => x.cancha_id === k.id && x.franja === f)
                 return <td key={f} className="pl-3">{o && o.pct !== null ? (
                   <div className="group relative flex flex-col-reverse gap-1 sm:flex-row sm:items-center sm:gap-2" tabIndex={0} aria-label={`${k.nombre}, ${f}: ${textoPorcentaje(o.pct)}, ${numero(o.ocupadas)} de ${o.abiertas} horas`}>

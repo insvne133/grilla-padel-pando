@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { crearEmisor, type Pedido, type Resultado } from '../../src/dominio/comandos.ts'
 import { crearICS, enlaceWhatsApp, textoInvitacion } from '../../src/dominio/compartir.ts'
 import { csvLiquidacion, resumirLiquidacion, type Ajuste, type ItemLiquidacion } from '../../src/dominio/liquidacion.ts'
-import { porMomento, posicion, textoPorcentaje } from '../../src/dominio/ocupacion.ts'
+import { chocaCon, coincide, esIntocable, mediaHora, porMomento, posicion, textoPorcentaje } from '../../src/dominio/ocupacion.ts'
 import { calcularAlquiler, franjaDe, plata, type ReglasPrecio } from '../../src/dominio/precios.ts'
 import { ahoraEnClub, diaSemana, horasDe, lunesDe, semanaDe, sumarDias, sumarMeses, textoTramo } from '../../src/dominio/tiempo.ts'
 
@@ -100,5 +100,17 @@ describe('Compartir y grilla', () => {
     expect(posicion({ inicio: '2027-01-01T08:30:00', fin: '2027-01-01T10:00:00' }, 8, 20)).toEqual({ top: 20, alto: 60 })
     expect(porMomento(['09:00', '19:30']).map((m) => m.nombre)).toEqual(['Mañana', 'Noche'])
     expect(textoPorcentaje(null)).toBe('Sin datos'); expect(textoPorcentaje(12.5)).toBe('12,5 %')
+  })
+  it('arrastrar cae en la media hora más cercana, dentro del horario, y avisa con qué choca', () => {
+    expect(mediaHora(614, 90, 8, 24)).toBe(600); expect(mediaHora(616, 90, 8, 24)).toBe(630)
+    expect(mediaHora(300, 60, 8, 24)).toBe(480); expect(mediaHora(1430, 90, 8, 24)).toBe(1350)
+    const a = { id: 'a', inicio: '2027-01-01T10:00:00', fin: '2027-01-01T11:30:00' }
+    expect(chocaCon([a], 660, 720)).toBe(a); expect(chocaCon([a], 690, 750)).toBeUndefined(); expect(chocaCon([a], 660, 720, 'a')).toBeUndefined()
+  })
+  it('la escuela del sábado de 9 a 12 no se arrastra, y el buscador ignora tildes', () => {
+    expect(esIntocable({ tipo: 'escuela', inicio: '2027-01-02T09:00:00', fin: '2027-01-02T10:00:00' })).toBe(true)
+    expect(esIntocable({ tipo: 'escuela', inicio: '2027-01-02T12:00:00', fin: '2027-01-02T13:00:00' })).toBe(false)
+    expect(esIntocable({ tipo: 'clase', inicio: '2027-01-02T09:00:00', fin: '2027-01-02T10:00:00' })).toBe(false)
+    expect(coincide('Iniciación adultos Profesor A', 'iniciacion prof')).toBe(true); expect(coincide('Alquiler Jugador 5', 'jugador 7')).toBe(false)
   })
 })

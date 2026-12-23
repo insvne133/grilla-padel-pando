@@ -6,6 +6,8 @@ La base de datos decide, no la pantalla: cada bloque reserva la cancha y el prof
 
 **App:** https://insvne133.github.io/grilla-padel-pando/ · **Especificación de dominio:** [docs/dominio.md](docs/dominio.md) · **Los 18 criterios:** [docs/criterios.md](docs/criterios.md) · **Pruebas y resultados:** [docs/pruebas.md](docs/pruebas.md)
 
+**En este archivo:** [cuentas](#cuentas-de-prueba) · [arrancar el proyecto](#correrlo-en-tu-computadora) · [reiniciar los datos](#reiniciar-los-datos-de-ejemplo) · [qué está simulado](#qué-está-simulado-y-qué-no) · [dónde está cada cosa](#estructura) · [dónde se cambia cada regla](#dónde-se-cambia-cada-regla)
+
 ![Grilla semanal con canchas en columnas y bloques de colores por actividad](docs/capturas/grilla.png)
 
 ## Cuentas de prueba
@@ -61,21 +63,26 @@ La clave `service_role` no se usa en la app ni está en el repositorio. La funci
 
 **Publicar.** Cada push a `main` corre las pruebas y publica en GitHub Pages (`.github/workflows/publicar.yml`). Hay que elegir una vez **Settings → Pages → Source: GitHub Actions**. Para otra base, cambiá las dos variables en ese archivo.
 
-**Volver a empezar.** Dirección → Ajustes → «Restaurar datos de ejemplo». Borra lo cargado, conserva las cuentas y recalcula las fechas desde hoy.
+## Reiniciar los datos de ejemplo
+
+La app ya viene con datos cargados. Para volver a ese punto: ingresá con dirección → **Ajustes → «Restaurar datos de ejemplo»**. Borra lo cargado, vuelve a los precios y reglas iniciales, conserva las cuentas y recalcula las fechas desde hoy.
+
+Los datos viven en Supabase, así que borrar el `localStorage` no los reinicia: solo cierra la sesión de ese navegador. Un formulario a medio cargar queda en `sessionStorage` y se va al cerrar la pestaña o con «Descartar el borrador».
 
 ## Recorrido por etapas
 
 En **Recorrido de prueba** (dirección y recepción) están los casos del encargo con los formularios completos.
 
-1. **Recepción carga un alquiler.** Grilla → clic en una franja libre. Aparecen precio, valor por jugador y seña antes de confirmar. Queda Pendiente; al registrar la seña pasa a Confirmada.
+1. **Recepción carga un alquiler.** Grilla → clic en una franja libre, o arrastrá para elegir 60 o 90 minutos. Aparecen precio, valor por jugador y seña antes de confirmar. Queda Pendiente; al registrar la seña pasa a Confirmada.
 2. **Profesor superpuesto.** Recorrido → «Abrir el caso». Profesor B dicta Avanzado de 21 a 22:30 en Cancha 2; la particular de las 22 en Cancha 4 se rechaza y dice por qué.
 3. **Mantenimiento vencido.** Segundo caso: Cancha 1 está cerca de su umbral y un alquiler anterior la hace llegar. La particular de las 19 se rechaza.
 4. **Torneo que desplaza.** Propuestas → «Relámpago mixto». Compará la agenda vigente con la propuesta y mirá a quién desplaza. Con dirección, aplicala.
 5. **Excepciones.** Cada alquiler desplazado aparece con horarios que cumplen todas las reglas y un aviso listo para WhatsApp.
 6. **Profesor.** Ingresá como `profesor.b`, marcá asistencia y descargá la semana en `.ics`.
-7. **Jugador, desde el celular.** Ingresá como `jugador1`, reservá, compartí la invitación y cancelá.
-8. **Liquidación.** Con dirección, abrí el mes anterior, revisá los bloques de un profesor, exportá el CSV y cerrá el mes. Después creá un ajuste: el cierre no cambia.
-9. **Corte de conexión.** En Recorrido, elegí un corte y guardá cualquier formulario. Los datos siguen ahí y al reintentar se guarda una sola vez.
+7. **Mover arrastrando.** Con dirección, arrastrá un alquiler futuro a otra cancha: en verde si parece libre, en amarillo si choca. Elegí el motivo y confirmá. Con recepción, el mismo gesto crea una propuesta.
+8. **Jugador, desde el celular.** Ingresá como `jugador1`, reservá, compartí la invitación y cancelá.
+9. **Liquidación.** Con dirección, abrí el mes anterior, revisá los bloques de un profesor, exportá el CSV y cerrá el mes. Después creá un ajuste: el cierre no cambia.
+10. **Corte de conexión.** En Recorrido, elegí un corte y guardá cualquier formulario. Los datos siguen ahí y al reintentar se guarda una sola vez.
 
 ## Qué puede hacer cada rol
 
@@ -153,7 +160,8 @@ Coincide con la pantalla Liquidación, con la lista de bloques que abre su nombr
 
 - **Un pizarrón con imanes.** La grilla copia el pizarrón de recepción: una columna por cancha, un color por actividad y siempre el texto al lado del color.
 - **El verde es lo libre y lo que avanza; el amarillo, los torneos y lo que está en conflicto.** Ningún otro elemento usa esos colores.
-- **La semana abre en el día de hoy.** En el celular abre la vista por día. Los cambios se hacen con formularios, sin arrastrar, para que anden con teclado y con el dedo.
+- **La semana abre en el día de hoy.** En el celular abre la vista por día.
+- **Arrastrar es un atajo, no el único camino.** Con mouse, un bloque se arrastra a otro horario o cancha y un espacio libre se arrastra para elegir la duración. Con teclado o con el dedo se llega a lo mismo desde «Proponer cambio» y «Nuevo bloque». Soltar no cambia la agenda: abre una confirmación con el motivo y pasa por los mismos comandos.
 - **El motivo del rechazo se ve antes de confirmar.** El formulario consulta la base mientras se completa y dice con qué bloque choca.
 
 ## Cómo se leyó el encargo
@@ -182,7 +190,7 @@ Donde el texto admitía más de una lectura, se eligió una y quedó en un solo 
 ## Limitaciones
 
 - Los comandos se procesan de a uno. Para un club alcanza; varias sedes con mucha carga pedirían un bloqueo por sede.
-- La pantalla se actualiza al operar o al volver a entrar, no en vivo. Si otra persona cambió algo, la base lo detecta al guardar.
+- La grilla se actualiza cada minuto y al volver a la pestaña, no en vivo; las demás pantallas, al operar o al entrar. Si otra persona cambió algo, la base lo detecta al guardar.
 - Los aranceles de torneo no estaban definidos: el panel dice «Sin arancel definido» y no inventa un importe.
 - Un proyecto gratis de Supabase se pausa tras una semana sin uso y se reactiva desde su panel.
 - No hay recuperación de contraseña porque la app no envía correos.
